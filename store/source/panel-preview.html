@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#f4f2ee;font:13px system-ui;min-height:100vh}
+.row{display:flex;gap:28px;padding:28px;align-items:flex-start;flex-wrap:wrap}
+.slot{position:relative}
+.slot h6{margin:0 0 8px;font:600 11px system-ui;color:#888}
+</style></head><body>
+<div class="row" id="row"></div>
+<script src="../../extension/panel.js"></script>
+<script>
+const applyFit={score:84,verdict:'apply',headline:'Strong fit: Python backend plus LLM retrieval work at a funded startup; on-call duty is the only catch.',
+ dimensions:{coreStack:{score:8,note:'Python, FastAPI and Postgres all match'},aiRelevance:{score:9,note:'Builds RAG features customers use daily'},levelAndYears:{score:8,note:'Asks 3-6 years; you have 5'},locationAndVisa:{score:10,note:'Hybrid in your city; no visa needed'},domainAndProduct:{score:7,note:'Fintech is new to you'},companyStage:{score:9,note:'Series B, growing team'},compensationSignal:{score:5,note:'Pay not stated'}},
+ strengths:['Shipped a RAG search feature used by 40k users','Owns Postgres performance work end to end','Led a FastAPI service migration'],
+ gaps:['No Kubernetes shown','On-call rotation expected'],dealbreakers:[],experienceRequired:'3-6 years backend',locationAndVisa:'Hybrid, 2 days in office. Works for you.',positioning:'Lead with the RAG search feature and its latency work.'};
+const skipFit={...applyFit,score:22,verdict:'skip',headline:'Needs US work authorization and 8+ years of Java; neither fits your profile.',dealbreakers:['US work authorization required','On-site in New York'],gaps:['8+ years of Java asked'],strengths:['Some Postgres overlap']};
+const states=[['Apply',{status:'done',entry:{fit:applyFit,checkedAt:Date.now()}}],['Skip',{status:'done',entry:{fit:skipFit,checkedAt:Date.now(),cached:true}}],['Before checking',{status:'idle'}],['Checking',{status:'loading'}],['Collapsed',{status:'done',collapsed:true,entry:{fit:applyFit,checkedAt:Date.now()}}]];
+const row=document.getElementById('row');
+for(const [name,state] of states){const slot=document.createElement('div');slot.className='slot';slot.innerHTML=`<h6>${name}</h6>`;const host=document.createElement('div');slot.append(host);const root=host.attachShadow({mode:'open'});root.innerHTML=FOS_UI.panelHtml({provider:'claude',...state});if(name==='Skip')root.querySelector('.meters')?.setAttribute('data-notes','');row.append(slot);}
+for(const pill of [{hiddenCount:18,visibleCount:7,showHidden:false,hasNext:true},{hiddenCount:25,visibleCount:0,showHidden:false,hasNext:true}]){const slot=document.createElement('div');slot.className='slot';slot.innerHTML='<h6>Pill</h6>';const host=document.createElement('div');slot.append(host);host.attachShadow({mode:'open'}).innerHTML=FOS_UI.pillHtml(pill);row.append(slot);}
+</script></body></html>

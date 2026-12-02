@@ -1,0 +1,13 @@
+{
+  "name": "fitorskip",
+  "version": "1.0.0",
+  "description": "Companion for the FitOrSkip browser extension: grades LinkedIn jobs against your resume with your own Claude Code or Codex CLI, locally.",
+  "type": "module",
+  "bin": { "fitorskip": "bin/fitorskip.mjs" },
+  "files": ["bin", "src", "README.md"],
+  "engines": { "node": ">=18" },
+  "keywords": ["linkedin", "jobs", "claude-code", "codex", "job-search", "resume"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/IMPrimph/fitorskip.git" },
+  "homepage": "https://github.com/IMPrimph/fitorskip#readme"
+}
