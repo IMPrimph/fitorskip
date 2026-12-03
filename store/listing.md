@@ -53,9 +53,10 @@ Help job seekers go through LinkedIn job listings faster: hide postings they've 
 - **Not:** sold, transferred to third parties by FitOrSkip, used for unrelated purposes, or used for creditworthiness.
 
 ## Assets
-- Icon 128×128: extension/icons/icon128.png
+- Store icon 128×128: store/store-icon-128.png (96×96 artwork, 16px transparent padding)
 - Screenshots 1280×800: store/screenshots/1-only-new-jobs.png, 2-fit-or-skip.png, 3-setup.png
 - Small promo tile 440×280: store/promo-440x280.png
+- Marquee promo tile 1400×560: store/marquee-1400x560.png
 
 ## Test instructions (for reviewers)
 1. Sign in to LinkedIn and open Jobs → search any role (for example "software engineer"). Jobs LinkedIn labels "Viewed" or "Applied" are hidden; the counter at the bottom left shows how many. Click **Peek** to show them again.
