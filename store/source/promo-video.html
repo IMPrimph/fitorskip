@@ -1,0 +1,312 @@
+<!doctype html>
+<!-- FitOrSkip 30-second promo. Every frame is drawn by render(t); store/source/render-promo.mjs captures them. -->
+<meta charset="utf-8">
+<title>FitOrSkip promo</title>
+<style>
+  :root { --ink: #12372a; --text: #1c2b25; --muted: #5d6b65; --line: #e2e8e5; --soft: #f3f6f4; --coral: #ff7a59; --check: #a86a00; --check-bg: #fff4dc; --apply: #17804f; --apply-bg: #e8f5ee; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: radial-gradient(1200px 700px at 78% 40%, #f7faf8 0%, #e9f0eb 60%, #e2ebe5 100%); color: var(--text); font-family: system-ui, -apple-system, sans-serif; }
+  .abs { position: absolute; }
+  body::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(18,55,42,.09) 1px, transparent 1.2px); background-size: 22px 22px; mask-image: linear-gradient(90deg, transparent 0%, #000 55%, #000 100%); }
+  #answers { left: 40px; top: 150px; width: 500px; display: flex; flex-direction: column; gap: 16px; }
+  .answer { display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 16px; padding: 16px 20px; box-shadow: 0 18px 40px rgba(18,55,42,.14); }
+  .answer .w { font: 800 23px system-ui; width: 215px; white-space: nowrap; }
+  .answer .n { font: 400 15px/1.4 system-ui; color: var(--muted); }
+  .answer.apply .w { color: var(--apply); } .answer.check .w { color: var(--check); } .answer.skip .w { color: #b93a1f; }
+  .card.hover { background: #f3f8ff !important; }
+  /* left column */
+  #headline { left: 80px; top: 0; width: 520px; height: 720px; display: flex; flex-direction: column; justify-content: center; }
+  .head { font: 800 76px/0.98 "Avenir Next Condensed", "Helvetica Neue", sans-serif; letter-spacing: -1px; color: var(--ink); margin: 0; }
+  .head em { font-style: normal; color: var(--coral); }
+  .sub { font: 400 27px/1.38 "New York", ui-serif, Georgia, serif; color: #3f5249; margin: 22px 0 0; max-width: 470px; white-space: pre-wrap; }
+  /* stage */
+  #stage { left: 640px; top: 60px; width: 580px; height: 600px; }
+  .panel { background: #fff; border-radius: 18px; box-shadow: 0 30px 70px rgba(18, 55, 42, .16), 0 2px 6px rgba(18, 55, 42, .06); overflow: hidden; }
+  #list { left: 0; top: 0; width: 580px; height: 600px; }
+  #list .bar { height: 54px; display: flex; align-items: center; gap: 10px; padding: 0 20px; border-bottom: 1px solid var(--line); font-weight: 700; color: var(--ink); }
+  #list .bar .search { flex: 1; height: 32px; border-radius: 16px; background: var(--soft); display: flex; align-items: center; padding: 0 14px; font: 500 14px system-ui; color: var(--muted); }
+  .card { display: flex; gap: 14px; padding: 0 20px; align-items: center; border-bottom: 1px solid var(--line); overflow: hidden; box-sizing: border-box; }
+  .card .logo { width: 40px; height: 40px; border-radius: 9px; flex: none; }
+  .card .t { font: 700 16px system-ui; color: #0a66c2; }
+  .card .c { font: 400 14px system-ui; color: var(--text); }
+  .card .tag { margin-left: auto; font: 700 12px system-ui; padding: 4px 10px; border-radius: 999px; background: #eef1ef; color: var(--muted); }
+  .card.seen .tag { background: #fde7df; color: #b23f1d; }
+  #pill { left: 18px; bottom: 18px; display: flex; align-items: center; gap: 10px; background: var(--ink); color: #fff; border-radius: 999px; padding: 9px 10px 9px 10px; font: 600 15px system-ui; box-shadow: 0 10px 28px rgba(18,55,42,.35); }
+  #pill .eye { width: 30px; height: 30px; border-radius: 50%; background: var(--coral); display: grid; place-items: center; }
+  #pill .peek { background: rgba(255,255,255,.14); border-radius: 999px; padding: 5px 12px; font-weight: 700; }
+  /* job detail */
+  #detail { left: 0; top: 0; width: 580px; height: 600px; }
+  #detail .body { padding: 28px 30px; }
+  #detail .co { display: flex; align-items: center; gap: 10px; font: 600 15px system-ui; }
+  #detail h3 { font: 700 28px/1.2 system-ui; margin: 14px 0 6px; color: #111; }
+  #detail .meta { font: 400 14px system-ui; color: var(--muted); }
+  #detail .btns { display: flex; gap: 10px; margin: 18px 0 22px; }
+  #detail .btns span { border-radius: 999px; padding: 8px 18px; font: 700 14px system-ui; border: 1.5px solid #0a66c2; color: #0a66c2; }
+  #detail .btns span:first-child { background: #0a66c2; color: #fff; }
+  #detail .about { font: 700 18px system-ui; margin-bottom: 10px; color: #111; }
+  #detail p { font: 400 14.5px/1.55 system-ui; margin: 0 0 8px; color: #333; }
+  #fitbtn { right: 18px; bottom: 18px; display: flex; align-items: center; gap: 9px; background: var(--ink); color: #fff; border-radius: 999px; padding: 11px 18px; font: 700 16px system-ui; box-shadow: 0 10px 28px rgba(18,55,42,.35); }
+  #fitbtn .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--coral); }
+  #fitcard { right: 18px; bottom: 72px; width: 360px; background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(18,55,42,.25), 0 0 0 1px var(--line); overflow: hidden; transform-origin: bottom right; }
+  #fitcard .top { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); font: 500 12.5px system-ui; color: var(--muted); }
+  #fitcard .top b { margin-left: auto; color: #0a66c2; font-weight: 700; }
+  #fitcard .inner { padding: 12px 14px 14px; }
+  .spin { display: flex; align-items: center; gap: 10px; font: 600 14px system-ui; padding: 10px 0; }
+  .spin i { width: 16px; height: 16px; border: 2.5px solid var(--line); border-top-color: var(--ink); border-radius: 50%; }
+  .verdict { background: var(--check-bg); border-radius: 12px; padding: 12px 14px; }
+  .verdict .w { font: 800 21px system-ui; color: var(--check); }
+  .verdict p { font: 400 14px/1.45 system-ui; margin: 4px 0 0; }
+  .next { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font: 400 13.5px/1.45 system-ui; }
+  .next b { display: block; font-size: 13px; color: var(--ink); }
+  .why { margin-top: 10px; font: 700 14px system-ui; color: #0a66c2; }
+  .rows { overflow: hidden; }
+  .row { border-top: 1px solid var(--line); padding: 8px 0; font: 400 12.5px/1.45 system-ui; }
+  .row .h { font: 700 13px system-ui; color: #111; display: flex; gap: 8px; align-items: center; }
+  .row .h span { font: 700 11px system-ui; padding: 2px 8px; border-radius: 999px; }
+  .row .h .ok { background: var(--apply-bg); color: var(--apply); }
+  .row .h .un { background: #eef1ef; color: var(--muted); }
+  .row q { display: block; color: #333; } .row q::before { content: 'Posting: '; font-weight: 700; color: var(--muted); } .row q { quotes: '"' '"'; }
+  .row .you::before { content: 'You: '; font-weight: 700; color: var(--muted); }
+  /* network panel */
+  #net { left: 0; top: 190px; width: 580px; padding-bottom: 10px; background: #10241c; color: #cfe0d8; border-radius: 16px; box-shadow: 0 30px 70px rgba(18,55,42,.3); font: 500 15px ui-monospace, "SF Mono", Menlo, monospace; }
+  #net .hd { padding: 14px 18px; border-bottom: 1px solid #234537; font-size: 13px; color: #8fb3a3; display: flex; gap: 8px; align-items: center; }
+  #net .hd i { width: 9px; height: 9px; border-radius: 50%; background: #2c5a49; display: inline-block; }
+  #net .ln { display: flex; gap: 14px; padding: 9px 18px; }
+  #net .m { color: var(--coral); width: 46px; } #net .ok { margin-left: auto; color: #6fd3a0; }
+  #net .none { color: #6f8f81; padding: 14px 18px; font-size: 13.5px; }
+  /* outro */
+  #outro { left: 0; top: 0; width: 1280px; height: 720px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #outro .brand { display: flex; align-items: center; gap: 22px; }
+  #outro .brand img { width: 104px; height: 104px; filter: drop-shadow(0 14px 26px rgba(18,55,42,.3)); }
+  #outro .brand h1 { font: 800 96px "Avenir Next Condensed", sans-serif; margin: 0; color: var(--ink); letter-spacing: -1px; }
+  #outro .brand h1 b { color: var(--coral); }
+  #outro p { font: 400 28px "New York", ui-serif, serif; color: #3f5249; margin: 14px 0 34px; }
+  #outro .cta { display: flex; align-items: center; gap: 22px; }
+  #outro .store { background: var(--ink); color: #fff; border-radius: 999px; padding: 14px 26px; font: 700 20px system-ui; }
+  #outro .url { font: 500 18px ui-monospace, "SF Mono", monospace; color: var(--muted); }
+  #cursor { left: 0; top: 0; width: 26px; height: 34px; z-index: 10; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+  #ripple { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--coral); z-index: 9; }
+</style>
+
+<div id="headline" class="abs"><h1 class="head" id="head"></h1><p class="sub" id="sub"></p></div>
+
+<div id="stage" class="abs">
+  <div id="list" class="abs panel">
+    <div class="bar">Jobs <div class="search">Product designer · Bengaluru</div></div>
+    <div id="cards"></div>
+    <div id="pill" class="abs"><span class="eye"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#12372a" stroke-width="2.4" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></span><span id="pilltext">Hid 14 jobs you've seen</span><span class="peek">Peek</span></div>
+  </div>
+
+  <div id="detail" class="abs panel">
+    <div class="body">
+      <div class="co"><span style="width:34px;height:34px;border-radius:8px;background:#2f6fde;display:inline-block"></span>Acme Accounts</div>
+      <h3>Senior Product Designer</h3>
+      <div class="meta">Remote · Full-time · ₹28–36 lakh a year</div>
+      <div class="btns"><span>Apply</span><span>Save</span></div>
+      <div class="about">About the job</div>
+      <p>Own account and billing flows for our finance product, from first sketch to shipped screens.</p>
+      <p>Run usability tests on new flows, build prototypes in Figma and keep our design system healthy.</p>
+      <p>4+ years of product design experience. Portfolio required. Remote.</p>
+    </div>
+    <div id="fitcard" class="abs">
+      <div class="top">Senior Product Designer · Acme Accounts <b>Full view</b> ✕</div>
+      <div class="inner" id="fitinner"></div>
+    </div>
+    <div id="fitbtn" class="abs"><span class="dot"></span><span id="fitlabel">Fit or skip?</span></div>
+  </div>
+
+  <div id="net" class="abs">
+    <div class="hd"><i></i><i></i><i></i>&nbsp;Network · requests from FitOrSkip</div>
+    <div class="ln"><span class="m">POST</span><span><b style="color:#fff">api.anthropic.com</b>/v1/messages</span><span class="ok">200</span></div>
+    <div class="none">That's the only request.<br>No FitOrSkip server. No analytics. No account.</div>
+  </div>
+  <div id="answers" class="abs">
+    <div class="answer apply"><span class="w">✓ Worth applying</span><span class="n">What to highlight when you apply</span></div>
+    <div class="answer check"><span class="w">? Check first</span><span class="n">One question to ask the recruiter</span></div>
+    <div class="answer skip"><span class="w">✕ Probably skip</span><span class="n">What to look for instead</span></div>
+  </div>
+  <div id="ripple" class="abs"></div>
+  <svg id="cursor" class="abs" viewBox="0 0 26 34"><path d="M2 2l20 18h-11l6 11-4 2-6-11-5 7z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+</div>
+
+<div id="outro" class="abs">
+  <div class="brand"><img src="../../extension/icons/icon128.png" alt=""><h1>Fit<b>Or</b>Skip</h1></div>
+  <p>See only new LinkedIn jobs. Know which ones are worth applying to.</p>
+  <div class="cta"><span class="store">Free on the Chrome Web Store</span><span class="url">github.com/IMPrimph/fitorskip</span></div>
+</div>
+
+
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (value) => Math.max(0, Math.min(1, value));
+const progress = (t, start, end) => clamp((t - start) / (end - start));
+const ease = (value) => 1 - Math.pow(1 - value, 3);
+const easeInOut = (value) => (value < 0.5 ? 4 * value ** 3 : 1 - (-2 * value + 2) ** 3 / 2);
+const lerp = (from, to, amount) => from + (to - from) * amount;
+const show = (element, opacity, offsetY = 0, scale = 1) => { element.style.opacity = opacity; element.style.visibility = opacity > 0.001 ? 'visible' : 'hidden'; element.style.transform = `translateY(${offsetY}px) scale(${scale})`; };
+
+// ---------- job list ----------
+const jobs = [
+  ['Product Designer', 'Northwind Labs', 'Viewed', '#7c4dff'], ['Senior UX Designer', 'Orbit Pay', null, '#00a2ff'],
+  ['Product Designer II', 'Kitebird', 'Applied', '#ff9f1c'], ['UI Designer', 'Lumen Health', 'Viewed', '#2ec4b6'],
+  ['Senior Product Designer', 'Acme Accounts', null, '#2f6fde'], ['Design Lead', 'Tessera', 'Viewed', '#e63946'],
+  ['Product Designer', 'Fieldnote', 'Viewed', '#8338ec'], ['Interaction Designer', 'Pebble Cloud', null, '#06d6a0'],
+  ['Visual Designer', 'Brightline', 'Applied', '#fb5607'],
+];
+$('cards').innerHTML = jobs.map(([title, company, tag, color], index) =>
+  `<div class="card ${tag ? 'seen' : ''}" id="card${index}"><span class="logo" style="background:${color}"></span><div><div class="t">${title}</div><div class="c">${company} · Bengaluru</div></div>${tag ? `<span class="tag">${tag}</span>` : ''}</div>`).join('');
+const seenIndexes = jobs.map((job, index) => (job[2] ? index : -1)).filter((index) => index >= 0);
+
+// ---------- copy per beat: [start, end, headline html, sub] ----------
+const beats = [
+  [0.0, 3.0, 'Page 1.<br>Page 2.<br>Page 3.', 'The same jobs, again.'],
+  [3.0, 5.6, '<em>14</em> of 25,<br>already seen.', 'Viewed. Applied. Viewed again.'],
+  [5.6, 8.8, 'FitOrSkip.', 'Only new LinkedIn jobs, from the moment you install.'],
+  [8.8, 11.2, 'Peek<br>anytime.', 'Bring them back with one click.'],
+  [11.2, 13.2, 'Open a<br><em>new</em> one.', ''],
+  [13.2, 17.8, 'Fit<br>or skip?', 'One click on the job. One clear answer.'],
+  [17.8, 20.6, 'Three<br>answers.', 'Each with one next step.'],
+  [20.6, 24.0, 'See why.', 'The posting\'s own words, next to your résumé.'],
+  [24.0, 27.6, 'Your AI.<br>No server.', 'Your résumé stays in your browser. Checks run on your own key, or Claude Code.'],
+  [27.6, 31.5, '', ''],
+];
+
+function renderCopy(t) {
+  const [start, end, headline, sub] = beats.find(([from, to]) => t >= from && t < to) || beats[beats.length - 1];
+  if ($('head').dataset.beat !== String(start)) { $('head').innerHTML = headline; $('head').dataset.beat = String(start); }
+  const enter = ease(progress(t, start, start + 0.45));
+  const leave = progress(t, end - 0.25, end);
+  show($('head'), enter * (1 - leave), lerp(34, 0, enter) - leave * 18);
+  // "Page 1. Page 2. Page 3." flips in line by line
+  if (start === 0) $('head').innerHTML = ['Page 1.', 'Page 2.', 'Page 3.'].slice(0, 1 + Math.floor(progress(t, 0.2, 2.0) * 2.999)).join('<br>');
+  // serif subtitle types in, always finishing well before the beat ends
+  const typeStart = start + 0.4, typeTime = Math.min(sub.length * 0.022, end - typeStart - 0.8);
+  $('sub').textContent = sub.slice(0, Math.round(sub.length * progress(t, typeStart, typeStart + typeTime)));
+  show($('sub'), 1 - leave, -leave * 18);
+}
+
+// ---------- camera: [time, scale, originX, originY] over the stage ----------
+const camera = [[0, 1, 290, 300], [3.0, 1, 290, 300], [3.6, 1.06, 560, 200], [5.4, 1.06, 560, 200], [6.0, 1, 290, 300], [8.8, 1, 290, 300], [9.3, 1.1, 290, 600], [11.0, 1.1, 290, 600], [11.5, 1, 290, 300], [15.4, 1, 290, 300], [16.6, 1.1, 580, 560], [17.6, 1.1, 580, 560], [18.0, 1, 290, 300], [20.6, 1, 290, 300], [21.4, 1.08, 580, 420], [23.6, 1.08, 580, 420], [24.0, 1, 290, 300]];
+function renderCamera(t) {
+  let [, scale, originX, originY] = camera[0];
+  for (let index = 0; index < camera.length - 1; index++) {
+    const from = camera[index], to = camera[index + 1];
+    if (t >= from[0] && t <= to[0]) { const amount = easeInOut(progress(t, from[0], to[0])); scale = lerp(from[1], to[1], amount); originX = lerp(from[2], to[2], amount); originY = lerp(from[3], to[3], amount); break; }
+    if (t > to[0]) [, scale, originX, originY] = to;
+  }
+  $('stage').style.transformOrigin = `${originX}px ${originY}px`;
+  $('stage').style.transform = `scale(${scale})`;
+}
+
+// ---------- cursor (stage coordinates): [time, x, y, click?] ----------
+const peek = [245, 558], newJob = [210, 150], fitButton = [492, 558], seeWhy = [232, 505];
+const cursorPath = [
+  [8.6, 420, 640], [9.4, peek[0] + 20, peek[1] - 30], [9.8, ...peek, true], [10.6, ...peek, true],
+  [11.4, 330, 300], [12.2, ...newJob], [12.5, ...newJob, true],
+  [13.4, 400, 420], [14.2, ...fitButton], [14.4, ...fitButton, true],
+  [16.0, 520, 640], [20.4, 360, 460], [21.0, ...seeWhy], [21.2, ...seeWhy, true], [21.9, 560, 650], [23.2, 560, 650],
+];
+const clicks = cursorPath.filter((point) => point[3]).map(([time, x, y]) => ({ time, x, y }));
+window.CLICK_TIMES = clicks.map((click) => click.time);
+function renderCursor(t) {
+  const visible = t > 8.6 && t < 23.4 && !(t > 17.8 && t < 20.4);
+  show($('cursor'), visible ? Math.min(progress(t, 8.6, 8.9), 1 - progress(t, 23.0, 23.4), t > 17.6 && t < 17.9 ? 1 - progress(t, 17.6, 17.8) : 1, t > 20.2 && t < 20.6 ? progress(t, 20.4, 20.6) : 1) : 0);
+  let position = cursorPath[0];
+  for (let index = 0; index < cursorPath.length - 1; index++) {
+    const [fromTime, fromX, fromY] = cursorPath[index], [toTime, toX, toY] = cursorPath[index + 1];
+    if (t >= fromTime && t <= toTime) { const amount = easeInOut(progress(t, fromTime, toTime)); position = [t, lerp(fromX, toX, amount), lerp(fromY, toY, amount)]; break; }
+    if (t > toTime) position = cursorPath[index + 1];
+  }
+  const pressed = clicks.some((click) => t >= click.time && t < click.time + 0.12);
+  $('cursor').style.left = position[1] + 'px'; $('cursor').style.top = position[2] + 'px';
+  $('cursor').style.transform = `scale(${pressed ? 0.85 : 1})`;
+  const click = clicks.find((candidate) => t >= candidate.time && t < candidate.time + 0.5);
+  if (click) { const amount = ease(progress(t, click.time, click.time + 0.5)); $('ripple').style.left = click.x - 22 + 'px'; $('ripple').style.top = click.y - 22 + 'px'; show($('ripple'), 1 - amount, 0, 0.3 + amount * 0.9); }
+  else show($('ripple'), 0);
+}
+
+// ---------- stage ----------
+function renderList(t) {
+  const listIn = ease(progress(t, 0.1, 0.7)), listOut = ease(progress(t, 12.55, 12.8));
+  show($('list'), listIn * (1 - listOut), lerp(40, 0, listIn), lerp(0.97, 1, listIn));
+  $('list').style.transform += ` translateX(${-listOut * 60}px)`;
+  // pages flip during the hook: the list jumps like a scroll, same faces every time
+  const page = t < 2.0 ? Math.floor(progress(t, 0.2, 2.0) * 2.999) : 2;
+  const bounce = t < 2.0 ? 1 - ease(progress(t, 0.2 + page * 0.6, 0.2 + page * 0.6 + 0.35)) : 0;
+  $('cards').style.transform = `translateY(${bounce * 30}px)`;
+  const peekOn = t >= 9.8 && t < 10.6;
+  jobs.forEach((job, index) => {
+    const card = $('card' + index);
+    const seen = seenIndexes.includes(index);
+    const pulse = seen && t > 3.2 && t < 5.6 ? 0.5 + 0.5 * Math.sin((t - 3.2) * 7) : 0;
+    card.querySelector('.tag')?.style.setProperty('box-shadow', `0 0 0 ${pulse * 5}px rgba(255,122,89,${pulse * 0.35})`);
+    const order = seenIndexes.indexOf(index);
+    const collapse = seen ? ease(progress(t, 6.3 + order * 0.2, 6.65 + order * 0.2)) : 0;
+    const height = peekOn && seen ? 64 : lerp(64, 0, collapse);
+    card.style.height = height + 'px';
+    card.style.opacity = seen ? (peekOn ? 0.45 : 1 - collapse) : 1;
+    card.style.borderBottomWidth = height < 1 ? '0' : '1px';
+    card.style.background = seen && t > 3.0 && t < 6.3 ? '#fff8f5' : '#fff';
+    card.classList.toggle('hover', index === 4 && t > 12.0 && t < 12.9);
+  });
+  const pillIn = ease(progress(t, 6.4, 6.8));
+  show($('pill'), pillIn, lerp(20, 0, pillIn));
+  const hidden = Math.round(14 * ease(progress(t, 6.4, 7.9)));
+  $('pilltext').textContent = peekOn ? 'Showing 14 seen jobs' : `Hid ${hidden} jobs you've seen`;
+}
+
+function renderDetail(t) {
+  const detailIn = ease(progress(t, 12.8, 13.25)), detailOut = progress(t, 23.9, 24.3);
+  show($('detail'), detailIn * (1 - detailOut), 0);
+  $('detail').style.transform = `translateX(${lerp(70, 0, detailIn)}px)`;
+  const cardIn = ease(progress(t, 14.45, 14.75));
+  show($('fitcard'), cardIn, lerp(16, 0, cardIn), lerp(0.94, 1, cardIn));
+  $('fitlabel').textContent = t >= 14.45 ? 'Close' : 'Fit or skip?';
+  const checking = t < 15.7;
+  const expand = ease(progress(t, 21.25, 21.9));
+  const state = checking ? 'spin' : expand > 0 ? 'why' : 'result';
+  if ($('fitinner').dataset.state !== state) {
+    $('fitinner').dataset.state = state;
+    $('fitinner').innerHTML = checking ? '<div class="spin"><i id="spinner"></i>Checking against your résumé…</div>' :
+      `<div class="verdict" id="verdict"><div class="w">? Check first</div><p>Your design work fits the role, but the posting only says "Remote" and you can work remotely from India only.</p></div>
+       <div class="next" id="next"><b>Ask the recruiter</b>Can this role be done remotely from India?</div>
+       <div class="why">${state === 'why' ? '▾' : '▸'} See why</div>
+       <div class="rows" id="rows">
+         <div class="row"><div class="h">Billing and account flows <span class="ok">Matches</span></div><q>Own account and billing flows for our finance product</q><div class="you">Redesigned billing workflows used by 40,000 customers.</div></div>
+         <div class="row"><div class="h">Usability testing <span class="ok">Matches</span></div><q>Run usability tests on new flows</q><div class="you">Ran usability tests every sprint.</div></div>
+         <div class="row"><div class="h">Where you can work <span class="un">Still unclear</span></div><q>Remote</q><div class="you">Remote within India only.</div></div>
+       </div>`;
+  }
+  if ($('spinner')) $('spinner').style.transform = `rotate(${t * 720}deg)`;
+  if ($('verdict')) { const pop = progress(t, 15.7, 16.15); $('verdict').style.transform = `scale(${pop < 1 ? 0.92 + 0.11 * Math.sin(pop * Math.PI * 0.75) / Math.sin(Math.PI * 0.75) - (pop > 0.75 ? (pop - 0.75) * 0.12 : 0) : 1})`; }
+  if ($('rows')) $('rows').style.maxHeight = lerp(0, 330, expand) + 'px';
+  if ($('next')) $('next').style.display = expand > 0.05 ? 'none' : 'block';
+  // three answers overlay
+  const answersOn = Math.min(ease(progress(t, 17.9, 18.3)), 1 - progress(t, 20.2, 20.5));
+  show($('answers'), answersOn, 0);
+  [...$('answers').children].forEach((answer, index) => { const amount = ease(progress(t, 18.0 + index * 0.35, 18.4 + index * 0.35)); answer.style.opacity = amount; answer.style.transform = `translateX(${lerp(40, 0, amount)}px)`; });
+  $('detail').style.filter = answersOn > 0 ? `blur(${answersOn * 6}px)` : 'none';
+  $('detail').style.opacity = String(Number($('detail').style.opacity) * (1 - answersOn * 0.55));
+}
+
+function renderNet(t) {
+  const netIn = ease(progress(t, 24.3, 24.8)), netOut = progress(t, 27.4, 27.7);
+  show($('net'), netIn * (1 - netOut), lerp(30, 0, netIn));
+  const rowIn = ease(progress(t, 25.0, 25.35));
+  $('net').querySelector('.ln').style.opacity = rowIn;
+  $('net').querySelector('.none').style.opacity = ease(progress(t, 25.6, 26.0));
+}
+
+function renderOutro(t) {
+  const outroIn = ease(progress(t, 27.7, 28.3));
+  show($('outro'), outroIn, lerp(24, 0, outroIn));
+  show($('headline'), t < 27.6 ? 1 : 0);
+  $('stage').style.visibility = t < 27.7 ? 'visible' : 'hidden';
+  const cta = ease(progress(t, 28.5, 28.9));
+  $('outro').querySelector('.cta').style.opacity = cta;
+  $('outro').querySelector('.cta').style.transform = `translateY(${lerp(14, 0, cta)}px)`;
+}
+
+window.render = (t) => { renderCopy(t); renderCamera(t); renderList(t); renderDetail(t); renderNet(t); renderOutro(t); renderCursor(t); };
+window.DURATION = 31.5;
+render(Number(new URLSearchParams(location.search).get('t') || 0));
+</script>

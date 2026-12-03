@@ -2,3 +2,5 @@ node_modules/
 .DS_Store
 *.zip
 store/dist/
+store/promo-video.mp4
+store/.frames/
