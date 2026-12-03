@@ -28,7 +28,7 @@ IS THIS JOB WORTH APPLYING TO? (optional)
 PRIVATE BY DESIGN
 • No FitOrSkip servers, accounts, analytics or tracking.
 • Your résumé, keys and results stay in your browser. Emails and phone numbers are removed from your résumé before it's saved.
-• A job and your résumé are sent only when you press Check, and only to the AI provider you chose.
+• A job and your résumé are sent only when you click Fit or skip?, and only to the AI provider you chose.
 • It never clicks, applies or messages on LinkedIn.
 
 Open source (MIT): https://github.com/IMPrimph/fitorskip
@@ -39,7 +39,7 @@ Help job seekers go through LinkedIn job listings faster: hide postings they've 
 
 ## Permission justifications
 - **storage:** saves settings, the user's résumé text and optional preferences, their API key (if they use one) and cached check results, all locally.
-- **sidePanel:** the extension's interface is a side panel.
+- **sidePanel:** first-time setup (uploading the résumé, connecting an AI) and the full results view open in Chrome's side panel, from the toolbar icon or the "Full view" link on the page.
 - **scripting:** used once at install to start hiding in LinkedIn tabs that were already open.
 - **Host permission https://www.linkedin.com/\*:** the content script reads job cards to hide ones marked Viewed, Applied or Promoted, and reads the open job's description so the user can check it. It changes nothing else on the page and sends nothing anywhere by itself.
 - **Optional host permissions** `https://api.anthropic.com/*`, `https://api.openai.com/*`, `http://127.0.0.1:47321/*`: requested only when the user connects that AI provider for fit checks. The last one is the open-source FitOrSkip Helper running on the user's own computer.
