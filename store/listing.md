@@ -1,7 +1,7 @@
 # Chrome Web Store listing: FitOrSkip
 
 ## Basics
-- **Name:** FitOrSkip
+- **Name (from manifest):** FitOrSkip: Hide Seen Jobs, Check Job Fit
 - **Summary (≤132 chars):** See only new LinkedIn jobs: hides the ones you've viewed or applied to. Then check if a job fits your résumé.
 - **Category:** Productivity (Workflow & planning)
 - **Language:** English
@@ -54,5 +54,10 @@ Help job seekers go through LinkedIn job listings faster: hide postings they've 
 
 ## Assets
 - Icon 128×128: extension/icons/icon128.png
-- Screenshots 1280×800: store/screenshots/ (to be captured on real LinkedIn pages with personal details hidden)
+- Screenshots 1280×800: store/screenshots/1-only-new-jobs.png, 2-fit-or-skip.png, 3-setup.png
 - Small promo tile 440×280: store/promo-440x280.png
+
+## Test instructions (for reviewers)
+1. Sign in to LinkedIn and open Jobs → search any role (for example "software engineer"). Jobs LinkedIn labels "Viewed" or "Applied" are hidden; the counter at the bottom left shows how many. Click **Peek** to show them again.
+2. Optional fit check: click the toolbar icon to open the side panel, upload any résumé PDF (or paste text), and connect an Anthropic or OpenAI API key you own. Then open any job and click **Fit or skip?** at the bottom right of the page.
+No FitOrSkip account or server is involved; the fit check runs only on the reviewer's own AI key.

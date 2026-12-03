@@ -24,7 +24,7 @@ Open the side panel and go to **Settings**. Pick one:
 - **Anthropic API key.** Default model `claude-sonnet-5-5`. Set a spending limit on the key.
 - **OpenAI API key.** Pick any model your key can use.
 - **Claude Code or Codex on this computer (advanced).**
-  1. Run `npx fitorskip` and paste the pairing code it prints.
+  1. Run [`npx fitorskip`](https://www.npmjs.com/package/fitorskip) (Node 18+) and paste the pairing code it prints.
   2. Optional, Mac auto-start: `npm i -g fitorskip && fitorskip install-service`.
 
   Each check is one fresh run with no tools: `claude -p --tools ""` or `codex exec --ephemeral --sandbox read-only`.
