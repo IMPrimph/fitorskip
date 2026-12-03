@@ -2,7 +2,7 @@
 
 ## Basics
 - **Name:** FitOrSkip
-- **Summary (≤132 chars):** Hide LinkedIn jobs you've already viewed or applied to. Optional AI fit check with your own Claude Code or Codex.
+- **Summary (≤132 chars):** See only new LinkedIn jobs: hides the ones you've viewed or applied to. Then check if a job fits your résumé.
 - **Category:** Productivity (Workflow & planning)
 - **Language:** English
 - **Homepage / support:** https://github.com/IMPrimph/fitorskip
@@ -11,38 +11,46 @@
 ## Description
 Stop scrolling past jobs you've already seen.
 
-LinkedIn's job lists keep showing jobs you've already opened or applied to. FitOrSkip quietly sweeps them away, so every scroll shows something new.
+LinkedIn keeps showing jobs you've already opened or applied to, page after page. FitOrSkip hides them the moment you install it, so every scroll shows something new.
 
-HIDE SEEN JOBS (works instantly)
-• Hides jobs marked Viewed or Applied in LinkedIn job search and on the Jobs home page. Promoted jobs too, if you like.
-• A small counter shows how many it swept, lets you peek at them, and jumps to the next page when a whole page is already seen.
-• Jobs you open during your current visit stay put.
+ONLY NEW JOBS (works right away, no setup)
+• Hides jobs LinkedIn marks Viewed or Applied in job search and on the Jobs home page. You can hide Promoted jobs too.
+• A small counter shows how many it hid. Peek shows them again, and Next page skips ahead when a whole page is already seen.
+• Jobs you open during your current visit stay visible.
 
-AI FIT CHECK (optional)
-• Open a job and press "Fit or skip?". You get a 0–100 score and an Apply / Maybe / Skip verdict, plus a scorecard (stack, AI relevance, level, location & visa, domain, company, pay), dealbreakers, gaps, strengths and what to lead with in your application.
-• It grades the full job description against the profile you write: your resume plus what it doesn't say (where you can work, pay, the roles you want).
-• It runs on YOUR OWN Claude Code or Codex login, through a small open-source companion on your computer (npx fitorskip). No new subscription, no FitOrSkip account.
+IS THIS JOB WORTH APPLYING TO? (optional)
+• Upload your résumé PDF and connect your own AI: an Anthropic or OpenAI API key, or Claude Code/Codex on your computer.
+• On any job, click the floating "Fit or skip?" button. A small card gives one clear answer: Worth applying, Check first or Probably skip. No side panel needed.
+• Each answer comes with one next step: what to highlight, a question for the recruiter, or what to look for instead.
+• "See why" shows the proof: the posting's own words next to the matching line from your résumé.
+• Optional: add where you can work, your minimum pay and any deal-breakers. Jobs that break them get flagged.
 
 PRIVATE BY DESIGN
-• No FitOrSkip servers, no analytics, no tracking.
-• Settings, your profile and results stay in your browser.
-• It never clicks, applies or messages on LinkedIn. It only reads the pages you open.
+• No FitOrSkip servers, accounts, analytics or tracking.
+• Your résumé, keys and results stay in your browser. Emails and phone numbers are removed from your résumé before it's saved.
+• A job and your résumé are sent only when you press Check, and only to the AI provider you chose.
+• It never clicks, applies or messages on LinkedIn.
 
 Open source (MIT): https://github.com/IMPrimph/fitorskip
 FitOrSkip is not affiliated with LinkedIn, Anthropic or OpenAI.
 
 ## Single purpose
-Declutter LinkedIn job searching: hide job postings the user has already seen and, optionally, show how well the open job fits the user's own profile.
+Help job seekers go through LinkedIn job listings faster: hide postings they've already seen, and show whether a posting fits their résumé.
 
 ## Permission justifications
-- **storage:** saves the user's settings, the profile text they write, the companion pairing code and cached fit results locally.
-- **Host permission https://www.linkedin.com/\*:** the content script reads job cards to hide ones marked Viewed/Applied and reads the open job's description for the optional fit check. It does not modify anything else or send data anywhere.
-- **Optional host permission http://127.0.0.1:47321/\*:** requested only when the user turns on the AI fit check. It lets the extension talk to the open-source companion running on the user's own computer, which grades the job with the user's own Claude Code or Codex CLI. Never contacted otherwise.
-- **Remote code:** none. All code ships in the package.
+- **storage:** saves settings, the user's résumé text and optional preferences, their API key (if they use one) and cached check results, all locally.
+- **sidePanel:** the extension's interface is a side panel.
+- **scripting:** used once at install to start hiding in LinkedIn tabs that were already open.
+- **Host permission https://www.linkedin.com/\*:** the content script reads job cards to hide ones marked Viewed, Applied or Promoted, and reads the open job's description so the user can check it. It changes nothing else on the page and sends nothing anywhere by itself.
+- **Optional host permissions** `https://api.anthropic.com/*`, `https://api.openai.com/*`, `http://127.0.0.1:47321/*`: requested only when the user connects that AI provider for fit checks. The last one is the open-source FitOrSkip Helper running on the user's own computer.
+- **Remote code:** none. All code, including the bundled Anthropic SDK and pdf.js, ships in the package.
 
 ## Privacy practices (dashboard answers)
-- Data collected: **Website content** (job descriptions on LinkedIn pages the user opens) and **Personal information the user types** (their profile), used only for the user-initiated fit check and only sent to the companion on the user's own computer (127.0.0.1).
-- Not sold, not transferred to third parties by FitOrSkip, not used for unrelated purposes or creditworthiness.
+- **Data collected:**
+  - Website content: job descriptions on LinkedIn pages the user opens.
+  - Personal information: the résumé the user uploads, with emails and phone numbers removed.
+- **Use:** only for the fit check the user starts. It is sent only to the AI provider the user connects (Anthropic, OpenAI, or the helper on their own computer).
+- **Not:** sold, transferred to third parties by FitOrSkip, used for unrelated purposes, or used for creditworthiness.
 
 ## Assets
 - Icon 128×128: extension/icons/icon128.png

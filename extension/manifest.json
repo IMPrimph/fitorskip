@@ -1,23 +1,55 @@
 {
   "manifest_version": 3,
   "name": "FitOrSkip",
-  "version": "1.0.0",
-  "description": "Hide LinkedIn jobs you've already viewed or applied to. Optional AI fit check with your own Claude Code or Codex.",
-  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "permissions": ["storage"],
-  "host_permissions": ["https://www.linkedin.com/*"],
-  "optional_host_permissions": ["http://127.0.0.1:47321/*"],
-  "background": { "service_worker": "background.js" },
-  "action": {
-    "default_popup": "popup.html",
-    "default_title": "FitOrSkip",
-    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
+  "version": "3.0.0",
+  "description": "See only new LinkedIn jobs: hides the ones you've viewed or applied to. One click tells you if a job fits your résumé.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
   },
+  "permissions": [
+    "storage",
+    "sidePanel",
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "https://api.anthropic.com/*",
+    "https://api.openai.com/*",
+    "http://127.0.0.1:47321/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Open FitOrSkip",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "minimum_chrome_version": "116",
+  "host_permissions": [
+    "https://www.linkedin.com/*"
+  ],
   "content_scripts": [
     {
-      "matches": ["https://www.linkedin.com/*"],
-      "js": ["settings.js", "panel.js", "content.js"],
-      "css": ["content.css"],
+      "matches": [
+        "https://www.linkedin.com/*"
+      ],
+      "js": [
+        "settings.js",
+        "content.js",
+        "fitcard.js"
+      ],
+      "css": [
+        "content.css"
+      ],
       "run_at": "document_idle"
     }
   ]

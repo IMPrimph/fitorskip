@@ -1,0 +1,16 @@
+{
+  "name": "fitorskip-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild anthropic-entry.js --bundle --format=esm --platform=browser --minify --outfile=../extension/vendor/anthropic.js && cp node_modules/pdfjs-dist/build/pdf.min.mjs node_modules/pdfjs-dist/build/pdf.worker.min.mjs ../extension/vendor/",
+    "zip": "cd ../extension && rm -f ../store/dist/fitorskip.zip && zip -qr ../store/dist/fitorskip.zip . -x '.*'"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.16.0",
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}

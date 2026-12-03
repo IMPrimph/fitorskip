@@ -1,7 +1,9 @@
-// FitOrSkip content script: hides already viewed/applied job cards and shows a fit panel.
+// FitOrSkip LinkedIn script. Hides job cards LinkedIn marks Viewed/Applied/Promoted, and tells the side panel
+// what it hid and which job is open.
 (() => {
-  if (window.__fitOrSkip) return;
-  window.__fitOrSkip = true;
+  // An extension update re-injects this script while the old copy is still running: stop the old one first.
+  window.__fitOrSkipStop?.();
+  document.getElementById('fos-pill-host')?.remove();
 
   let settings = { ...FOS_DEFAULT_SETTINGS };
   let showHidden = false;
@@ -24,7 +26,7 @@
     // Jobs home (/jobs/) and other modules: each card is a link carrying ?currentJobId=<id> or /jobs/view/<id>.
     for (const link of document.querySelectorAll('a[href*="currentJobId="], a[href*="/jobs/view/"]')) {
       const jobId = jobIdFromLink(link);
-      if (!jobId || cardsByJobId.has(jobId) || link.closest('#fos-panel-host')) continue;
+      if (!jobId || cardsByJobId.has(jobId) ) continue;
       if (textNodeCount(link) < 2) continue; // skip plain text links (textContent-based: innerText is empty once we hide the row)
       cardsByJobId.set(jobId, { jobId, card: link, row: wrapperRowFor(link) });
     }
@@ -80,19 +82,50 @@
       || (settings.hidePromoted && states.has('promoted'));
   }
 
+  let stats = { hidden: 0, viewed: 0, applied: 0, promoted: 0, visible: 0 };
   function applyHiding() {
-    let hiddenCount = 0;
-    let visibleCount = 0;
+    const next = { hidden: 0, viewed: 0, applied: 0, promoted: 0, visible: 0 };
     for (const { jobId, card, row } of findJobCards()) {
-      const hide = shouldHide(jobId, cardStates(card));
+      const states = cardStates(card);
+      const hide = shouldHide(jobId, states);
       row.classList.toggle('fos-hidden', hide && !showHidden);
       card.classList.toggle('fos-dimmed', hide && showHidden);
-      if (hide) hiddenCount++; else visibleCount++;
+      if (!hide) { next.visible++; continue; }
+      next.hidden++;
+      // Count each hidden job once, under the reason the user is most likely to recognise.
+      if (settings.hideApplied && states.has('applied')) next.applied++;
+      else if (settings.hideViewed && states.has('viewed')) next.viewed++;
+      else next.promoted++;
     }
-    updatePill(hiddenCount, visibleCount);
+    stats = next;
+    updatePill(next.hidden, next.visible);
   }
 
   // ---------- Hidden-jobs pill (shadow DOM so LinkedIn's CSS can't touch it) ----------
+
+  const pillCss = `
+    :host { all: initial; }
+    .pill { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px; border-radius: 999px; background: #12372a; color: #fff;
+      font: 600 13px system-ui, -apple-system, sans-serif; box-shadow: 0 10px 24px -10px rgba(18,55,42,.6); }
+    .badge { width: 26px; height: 26px; border-radius: 50%; background: #ff7a59; display: grid; place-items: center; }
+    .count { font: 800 14px ui-rounded, 'SF Pro Rounded', system-ui; }
+    button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 700; }
+    button:hover { background: rgba(255,255,255,.22); }
+    button:focus-visible { outline: 2px solid #ff7a59; }
+    button.next { background: #ff7a59; color: #12372a; }
+    .short { display: none; }
+    @media (max-width: 719px) { .long { display: none; } .short { display: inline; } }`;
+
+  function pillHtml({ hiddenCount, visibleCount, showHidden, hasNext }) {
+    const allSeen = visibleCount === 0 && hiddenCount > 0;
+    const long = allSeen ? `All <span class="count">${hiddenCount}</span> here are hidden`
+      : `Hid <span class="count">${hiddenCount}</span> job${hiddenCount === 1 ? '' : 's'} you've ${settings.hidePromoted ? 'seen or that are promoted' : 'seen'}`;
+    // Narrow windows: short label, so the pill and the "Fit or skip?" button fit on one row.
+    const label = `<span class="long">${long}</span><span class="short"><span class="count">${hiddenCount}</span> hidden</span>`;
+    return `<style>${pillCss}</style><div class="pill" role="status"><span class="badge" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#12372a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20 20 4"/></svg></span><span>${label}</span>
+      ${hiddenCount ? `<button data-action="peek">${showHidden ? 'Hide again' : 'Peek'}</button>` : ''}
+      ${allSeen && hasNext ? '<button class="next" data-action="next">Next page</button>' : ''}</div>`;
+  }
 
   let pillHost;
   let pillRoot;
@@ -111,10 +144,11 @@
       document.body.appendChild(pillHost);
     }
     pillHost.style.display = onJobs && hiddenCount > 0 ? 'block' : 'none';
+    pillHost.style.bottom = window.innerWidth < 720 ? '72px' : '16px';
     const signature = `${hiddenCount}|${visibleCount}|${showHidden}|${Boolean(nextPageButton())}`;
     if (pillHost.dataset.signature === signature) return; // avoid re-rendering on every DOM mutation
     pillHost.dataset.signature = signature;
-    pillRoot.innerHTML = FOS_UI.pillHtml({ hiddenCount, visibleCount, showHidden, hasNext: Boolean(nextPageButton()) });
+    pillRoot.innerHTML = pillHtml({ hiddenCount, visibleCount, showHidden, hasNext: Boolean(nextPageButton()) });
   }
 
   function nextPageButton() {
@@ -145,107 +179,38 @@
       title: titleParts.length >= 3 ? titleParts[0] : (cardLines[1] || cardLines[0] || ''),
       company: titleParts.length >= 3 ? titleParts[1] : (cardLines[2] || ''),
       description,
-      companyAbout: sectionTextAfterHeading(/^About the company$/i).slice(0, 3000),
+      aboutCompany: sectionTextAfterHeading(/^About the company$/i).slice(0, 3000),
     };
-  }
-
-  // ---------- Fit panel ----------
-
-  let panelHost;
-  let panelRoot;
-  let panelCollapsed = false;
-  let panelJobId = null;
-  let lastDescriptionSignature = '';
-
-  function ensurePanel() {
-    if (panelHost) return;
-    panelHost = document.createElement('div');
-    panelHost.id = 'fos-panel-host';
-    panelHost.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
-    panelRoot = panelHost.attachShadow({ mode: 'open' });
-    const act = (target) => {
-      const action = target.closest('[data-action]')?.dataset.action;
-      if (action === 'toggle') { panelCollapsed = !panelCollapsed; renderPanel(panelState); }
-      if (action === 'check') requestFit(panelJobId, Boolean(panelState.entry));
-      if (action === 'notes') target.closest('.meters')?.toggleAttribute('data-notes');
-    };
-    panelRoot.addEventListener('click', (clickEvent) => act(clickEvent.target));
-    panelRoot.addEventListener('keydown', (keyEvent) => {
-      if ((keyEvent.key === 'Enter' || keyEvent.key === ' ') && keyEvent.target.dataset.action === 'toggle') { keyEvent.preventDefault(); act(keyEvent.target); }
-    });
-    document.body.appendChild(panelHost);
-  }
-
-  function renderPanel(state) {
-    ensurePanel();
-    panelHost.style.display = state.hidden ? 'none' : 'block';
-    if (state.hidden) return;
-    panelRoot.innerHTML = FOS_UI.panelHtml({ ...state, collapsed: panelCollapsed, provider: settings.provider });
-  }
-
-  let panelState = { hidden: true };
-  function setPanel(state) { panelState = state; renderPanel(state); }
-
-  async function requestFit(jobId, force) {
-    if (!jobId) return;
-    const job = extractJob(jobId);
-    if (job.description.length < 200) return setPanel({ status: 'nodesc' });
-    setPanel({ status: 'loading', entry: panelState.entry });
-    const reply = await chrome.runtime.sendMessage({ type: 'fit', job, force });
-    if (jobId !== panelJobId) return; // user moved to another job meanwhile
-    setPanel(reply.ok ? { status: 'done', entry: reply.entry } : { status: 'error', error: reply.error });
-  }
-
-  async function showCachedOrIdle(jobId) {
-    const reply = await chrome.runtime.sendMessage({ type: 'cachedFit', jobId });
-    if (jobId !== panelJobId) return false;
-    if (reply?.entry) { setPanel({ status: 'done', entry: reply.entry }); return true; }
-    setPanel({ status: 'idle' });
-    return false;
-  }
-
-  // Waits until the detail pane shows a description that isn't the previous job's, then checks fit.
-  let jobWatchTimer;
-  function onJobChanged(jobId) {
-    clearInterval(jobWatchTimer);
-    panelJobId = jobId;
-    if (jobId) openedThisSession.add(jobId);
-    if (!jobId || !settings.fitEnabled) return setPanel({ hidden: true }); // fit check is optional; hiding works without it
-    const previousSignature = lastDescriptionSignature;
-    showCachedOrIdle(jobId).then((hadCache) => {
-      if (hadCache || !settings.autoFit) return;
-      let attempts = 0;
-      let stableSignature = '';
-      jobWatchTimer = setInterval(() => {
-        attempts++;
-        if (jobId !== panelJobId || attempts > 30) return clearInterval(jobWatchTimer);
-        const description = extractJob(jobId).description;
-        const signature = description.slice(0, 300);
-        if (description.length < 200 || signature === previousSignature) return;
-        if (signature !== stableSignature) { stableSignature = signature; return; } // wait one more tick so it's settled
-        clearInterval(jobWatchTimer);
-        lastDescriptionSignature = signature;
-        requestFit(jobId, false);
-      }, 600);
-    });
   }
 
   // ---------- Wiring ----------
 
-  let lastUrl = '';
-  let lastJobId = null;
   let scheduled = false;
+  let observer;
+  let timer;
+  let lastSignature = '';
+  function stop() {
+    observer?.disconnect();
+    clearInterval(timer);
+    pillHost?.remove();
+    window.__fosFitCard?.stop();
+  }
+  window.__fitOrSkipStop = stop;
+
   function tick() {
     scheduled = false;
+    if (!chrome.runtime?.id) return stop(); // orphaned after an update; the new copy takes over
+    if (!location.pathname.startsWith('/jobs')) { if (pillHost) pillHost.style.display = 'none'; window.__fosFitCard?.update(null); return; }
+    const jobId = currentJobId();
+    if (jobId) openedThisSession.add(jobId);
     applyHiding();
-    if (location.href !== lastUrl) {
-      lastUrl = location.href;
-      const jobId = location.pathname.startsWith('/jobs') ? currentJobId() : null;
-      if (jobId !== lastJobId) {
-        if (lastJobId) lastDescriptionSignature = extractJob(lastJobId).description.slice(0, 300) || lastDescriptionSignature;
-        lastJobId = jobId;
-        onJobChanged(jobId);
-      }
+    window.__fosFitCard?.update(jobId);
+    // Tell an open side panel when counts or the open job change, instead of it polling.
+    const hasDescription = [...document.querySelectorAll('h2, h3')].some((heading) => /^About the job$/i.test(heading.textContent.trim()));
+    const signature = JSON.stringify([stats, jobId, hasDescription]);
+    if (signature !== lastSignature) {
+      lastSignature = signature;
+      chrome.runtime.sendMessage({ type: 'fos:statusChanged' }).catch(() => {}); // no panel open is fine
     }
   }
   function schedule() {
@@ -254,18 +219,32 @@
     setTimeout(tick, 250);
   }
 
-  loadFosSettings().then((loaded) => {
-    settings = loaded;
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
-    setInterval(schedule, 1000); // catches SPA URL changes that don't mutate the DOM
+  // fitcard.js (the floating "Fit or skip?" button) reads the open job through this.
+  window.__fosPage = { currentJobId, extractJob, settings: () => settings };
+
+  // The side panel asks what was hidden and which job is open in this tab.
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type !== 'fos:status' || sender.id !== chrome.runtime.id) return false;
+    const onJobs = location.pathname.startsWith('/jobs');
+    const jobId = onJobs ? currentJobId() : null;
+    const job = jobId ? extractJob(jobId) : null;
+    sendResponse({ onJobs, stats, job, jobStatus: !job ? 'none' : job.description.length >= 200 ? 'ready' : 'loading' });
+    return false;
+  });
+
+  // Extension storage is locked to trusted contexts (API keys live there), so settings come from the service worker.
+  chrome.runtime.sendMessage({ type: 'contentSettings' }).then((reply) => {
+    if (reply?.ok) settings = { ...FOS_DEFAULT_SETTINGS, ...reply.result };
+    observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
+    timer = setInterval(schedule, 1000); // catches SPA URL changes that don't mutate the DOM
     tick();
   });
 
-  chrome.storage.onChanged.addListener((changes) => {
-    if (!changes.settings) return;
-    const fitWasEnabled = settings.fitEnabled;
-    settings = { ...FOS_DEFAULT_SETTINGS, ...changes.settings.newValue };
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message?.type === 'fos:checked' && sender.id === chrome.runtime.id) return window.__fosFitCard?.refresh();
+    if (message?.type !== 'fos:settings' || sender.id !== chrome.runtime.id) return;
+    settings = { ...FOS_DEFAULT_SETTINGS, ...message.settings };
     applyHiding();
-    if (fitWasEnabled !== settings.fitEnabled) onJobChanged(lastJobId);
   });
 })();

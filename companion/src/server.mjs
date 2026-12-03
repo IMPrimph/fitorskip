@@ -1,13 +1,14 @@
-// Local-only HTTP server the FitOrSkip extension talks to. Binds 127.0.0.1, requires the pairing code,
-// rejects requests from web pages, and runs one grading job at a time.
+// Local-only HTTP server the FitOrSkip extension talks to in "Claude Code or Codex on this computer" mode.
+// Binds 127.0.0.1, requires the pairing code, rejects requests from web pages, runs one request at a time.
+// The extension owns the prompts and schemas; this only executes them through the user's CLI.
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { grade, isInstalled, defaultModels } from './providers.mjs';
+import { runStructured, isInstalled } from './providers.mjs';
 
-export const version = '1.0.0';
+export const version = '2.0.0';
 const allowedProviders = new Set(['claude', 'codex']);
 const modelPattern = /^[\w.:\-/]{0,80}$/;
 
@@ -29,7 +30,7 @@ async function readJsonBody(request) {
   let body = '';
   for await (const chunk of request) {
     body += chunk;
-    if (body.length > 300_000) throw new Error('request too large');
+    if (body.length > 400_000) throw new Error('request too large');
   }
   return JSON.parse(body || '{}');
 }
@@ -37,8 +38,6 @@ async function readJsonBody(request) {
 export async function startServer({ dataDirectory, port }) {
   await mkdir(dataDirectory, { recursive: true, mode: 0o700 });
   const code = await pairingCode(dataDirectory);
-  const fallbackProfilePath = join(dataDirectory, 'profile.md');
-  const inFlight = new Map();
   let queue = Promise.resolve();
 
   const server = createServer(async (request, response) => {
@@ -48,32 +47,24 @@ export async function startServer({ dataDirectory, port }) {
 
     if (request.method === 'GET' && request.url === '/health') {
       const [claude, codex] = await Promise.all([isInstalled('claude'), isInstalled('codex')]);
-      return sendJson(response, 200, { ok: true, version, providers: { claude, codex }, defaultModels, hasProfileFile: existsSync(fallbackProfilePath) });
+      return sendJson(response, 200, { ok: true, version, providers: { claude, codex } });
     }
 
-    if (request.method === 'POST' && request.url === '/fit') {
+    if (request.method === 'POST' && request.url === '/run') {
       try {
-        const { provider = 'claude', model = '', profile = '', job = {} } = await readJsonBody(request);
+        const { provider, model = '', instructions, input, schema } = await readJsonBody(request);
         if (!allowedProviders.has(provider)) return sendJson(response, 400, { error: 'provider must be claude or codex' });
         if (!modelPattern.test(model)) return sendJson(response, 400, { error: 'invalid model name' });
-        if (!job.description || String(job.description).length < 100) return sendJson(response, 400, { error: 'job description missing' });
-        const effectiveProfile = profile.trim() || (existsSync(fallbackProfilePath) ? await readFile(fallbackProfilePath, 'utf8') : '');
-        if (effectiveProfile.trim().length < 200) return sendJson(response, 400, { error: 'add your resume/profile in the FitOrSkip popup first' });
-
-        const runKey = `${provider}|${model}|${job.id}`;
-        if (!inFlight.has(runKey)) {
-          const run = queue.then(() => grade(dataDirectory, { provider, model, profile: effectiveProfile, job }));
-          queue = run.catch(() => {});
-          inFlight.set(runKey, run);
-          run.finally(() => inFlight.delete(runKey));
-        }
+        if (typeof instructions !== 'string' || typeof input !== 'string' || !schema || typeof schema !== 'object') return sendJson(response, 400, { error: 'instructions, input and schema are required' });
         const startedAt = Date.now();
-        const fit = await inFlight.get(runKey);
-        console.log(`[fit] ${provider}${model ? '/' + model : ''} · ${job.title} @ ${job.company} -> ${fit.score} ${fit.verdict} (${Math.round((Date.now() - startedAt) / 1000)}s)`);
-        return sendJson(response, 200, { fit });
-      } catch (fitError) {
-        console.error('[fit] failed:', fitError.message);
-        return sendJson(response, 500, { error: fitError.message });
+        const job = queue.then(() => runStructured(dataDirectory, { provider, model, instructions, input, schema }));
+        queue = job.catch(() => {});
+        const result = await job;
+        console.log(`[run] ${provider}${model ? '/' + model : ''} ok in ${Math.round((Date.now() - startedAt) / 1000)}s`);
+        return sendJson(response, 200, { result });
+      } catch (runError) {
+        console.error('[run] failed:', runError.message);
+        return sendJson(response, 500, { error: runError.message });
       }
     }
     sendJson(response, 404, { error: 'not found' });
@@ -81,7 +72,7 @@ export async function startServer({ dataDirectory, port }) {
 
   await new Promise((resolve, reject) => {
     server.once('error', (listenError) => reject(listenError.code === 'EADDRINUSE'
-      ? new Error(`port ${port} is already in use (is FitOrSkip already running?)`)
+      ? new Error(`port ${port} is already in use (is FitOrSkip Helper already running?)`)
       : listenError));
     server.listen(port, '127.0.0.1', resolve);
   });

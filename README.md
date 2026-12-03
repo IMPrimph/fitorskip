@@ -1,48 +1,64 @@
 # FitOrSkip
 
-**Stop scrolling past LinkedIn jobs you've already seen. Know if a job fits before you apply.**
+**See only new LinkedIn jobs. Know which ones are worth applying to.**
 
-FitOrSkip is a Chrome extension with two parts:
+LinkedIn keeps showing jobs you've already opened or applied to, and for the rest you can't tell which are worth your time without reading every description. FitOrSkip fixes both.
 
-1. **Hide seen jobs (works out of the box).** On LinkedIn Jobs, cards marked *Viewed* or *Applied* (and optionally *Promoted*) disappear from search results and the Jobs home page. A small pill shows how many were hidden, lets you peek at them, and jumps to the next page when a whole page is already seen. Jobs you open during the current visit stay visible.
-2. **AI fit check (optional).** Open a job, press **Check fit**, and get a 0–100 score, an *apply / maybe / skip* verdict, per-category bars (stack, AI relevance, level, location & visa, domain, company, pay), dealbreakers, gaps, strengths and what to lead with. It runs on **your own Claude Code or Codex login** through a small companion program on your computer, like any agentic dev tool that uses your existing subscription.
+1. **Only new jobs (works right away, no setup).** After you install it, LinkedIn jobs marked *Viewed* or *Applied* disappear from job search and the Jobs home page. You can hide *Promoted* jobs too.
+   - A small counter on the page shows how many were hidden. **Peek** shows them again, and **Next page** skips ahead when a whole page is already seen.
+   - Jobs you open during your current visit stay visible.
+2. **Is this job worth applying to? (optional).** Set up once in the side panel by clicking the toolbar icon: upload your résumé PDF and connect your AI. After that, every LinkedIn job page has a floating **Fit or skip?** button. It shows the answer in a small card on the page, with no panel needed. You get one of three answers:
+   - **Worth applying**
+   - **Check first**
+   - **Probably skip**
 
-There is no FitOrSkip server and no account. The extension only reads pages you open, never clicks, applies or messages on your behalf, and collects nothing.
+   Each comes with one next step. **See why** shows the posting's own words next to the matching line from your résumé.
+3. **Make checks smarter (optional).** Add where you can work, your minimum pay and any deal-breakers. Jobs that break them get flagged.
+
+There is no FitOrSkip server and no account. Checks run on **your own AI account**.
+
+## Connect AI
+
+Open the side panel and go to **Settings**. Pick one:
+
+- **Anthropic API key.** Default model `claude-sonnet-5-5`. Set a spending limit on the key.
+- **OpenAI API key.** Pick any model your key can use.
+- **Claude Code or Codex on this computer (advanced).**
+  1. Run `npx fitorskip` and paste the pairing code it prints.
+  2. Optional, Mac auto-start: `npm i -g fitorskip && fitorskip install-service`.
+
+  Each check is one fresh run with no tools: `claude -p --tools ""` or `codex exec --ephemeral --sandbox read-only`.
+
+A check sends one request. Results are cached for 14 days per job. Changing your résumé, preferences or connection invalidates them.
+
+## How the check works
+
+- **Prompt and output schema:** [`extension/lib/prompts.js`](extension/lib/prompts.js) and [`extension/lib/schemas.js`](extension/lib/schemas.js).
+- **What the AI gets:** your résumé, with emails and phone numbers removed, plus your optional preferences.
+- **Validation:** every result is checked locally before it's shown ([`extension/lib/validate.js`](extension/lib/validate.js)):
+  - Each quote must appear word-for-word in the posting.
+  - **Probably skip** needs a confirmed conflict, such as pay below your minimum or a deal-breaker, quoted from the posting.
+  - Missing evidence alone never causes a skip.
 
 ## Install
 
 - **Chrome Web Store:** _link coming after review_
-- **From source:** `chrome://extensions` → enable **Developer mode** → **Load unpacked** → choose the `extension/` folder.
-
-## Turn on the fit check (optional)
-
-Requirements: Node.js 18+, and the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI (`claude`) or the [Codex CLI](https://github.com/openai/codex) (`codex`), signed in.
-
-1. Start the companion: `npx fitorskip`. It prints a pairing code.
-   macOS auto-start at login: `npm i -g fitorskip && fitorskip install-service`.
-2. Click the FitOrSkip icon → tick **Check how well a job fits my profile** (Chrome asks for permission to reach `127.0.0.1:47321`, the companion).
-3. Paste the pairing code, pick **Claude Code** or **Codex** (and a model if you like), and paste your profile: resume text plus what it doesn't say (location and work authorization, years, pay, the roles and companies you want, what you're weak at).
-4. **Save & test connection**, then open any job and press **Check fit**.
-
-Each check uses your own Claude/Codex usage. Results are cached per job for 14 days and refreshed automatically when you change provider, model or profile.
-
-### How grading works
-
-- **Claude Code:** the companion creates one grounded session that reads the rubric and your profile once; every job is graded in a throwaway fork of that session (`claude -p --resume <base> --fork-session --json-schema …`), with no tools, MCP servers or settings loaded. Jobs never pile up in one conversation.
-- **Codex:** each job is one ephemeral, read-only run (`codex exec --ephemeral --sandbox read-only --output-schema …`) with the rubric and your profile.
-- The rubric lives in [`companion/src/grader.mjs`](companion/src/grader.mjs).
+- **From source:**
+  1. Run `cd build && npm install && npm run build`. This bundles the Anthropic SDK and pdf.js into `extension/vendor/`.
+  2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `extension/`.
 
 ## Privacy
 
-See [PRIVACY.md](PRIVACY.md). Short version: settings, your profile and cached results stay in your browser; job text and your profile go only to the companion on `127.0.0.1`, which passes them to the CLI you chose (Anthropic or OpenAI, under your own account and their terms).
+See [PRIVACY.md](PRIVACY.md). Your résumé, keys and results stay in this browser. A job and your résumé go only to the AI provider you chose, and only when you press **Check**.
 
 ## Repo layout
 
-- `extension/`: Manifest V3 extension (no build step, no dependencies).
-- `companion/`: the `fitorskip` npm package (Node, no dependencies). Binds `127.0.0.1` only, requires the pairing code, rejects requests from web pages, runs one check at a time.
+- `extension/`: Manifest V3 extension (LinkedIn content script, side panel, service worker).
+- `companion/`: the `fitorskip` npm package (FitOrSkip Helper). It has no dependencies, binds to `127.0.0.1` only, requires the pairing code and rejects requests from web pages.
+- `build/`: bundles the Anthropic SDK and pdf.js for the extension.
 - `store/`: Chrome Web Store listing text and image sources.
 
-LinkedIn changes its markup often. If hiding stops working, open an issue with the page URL path (e.g. `/jobs/search-results/`).
+If hiding stops working because LinkedIn changed its markup, open an issue with the page's URL path (for example `/jobs/search-results/`).
 
 FitOrSkip is an independent project and is not affiliated with or endorsed by LinkedIn, Anthropic or OpenAI.
 

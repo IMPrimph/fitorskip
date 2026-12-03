@@ -22,7 +22,7 @@ Usage:
   fitorskip remove-service  macOS: stop and remove the login service
 
 Grading runs through the "claude" (Claude Code) or "codex" CLI you already have, on your own login.
-Data lives in ${dataDirectory} (pairing code, Claude session ids, optional profile.md fallback).`;
+Data lives in ${dataDirectory} (pairing code, temporary work files, server.log).`;
 
 function escapeXml(text) {
   return text.replace(/[<>&]/g, (character) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[character]));
