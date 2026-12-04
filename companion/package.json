@@ -1,6 +1,6 @@
 {
   "name": "fitorskip",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Companion for the FitOrSkip browser extension: grades LinkedIn jobs against your resume with your own Claude Code or Codex CLI, locally.",
   "type": "module",
   "bin": { "fitorskip": "bin/fitorskip.mjs" },

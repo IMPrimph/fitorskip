@@ -100,7 +100,19 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--coral); out
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ink); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .toggle input::after { transition: none; } }
-code { font: 13px ui-monospace, Menlo, monospace; background: var(--soft); padding: 2px 6px; border-radius: 6px; user-select: all; }
+.helper-setup { background: var(--soft); }
+.helper-setup h3 { color: var(--ink); font-size: 15px; }
+.helper-setup p { color: var(--muted); font-size: 13px; margin: 4px 0 8px; }
+.helper-setup details { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); }
+.helper-setup summary { cursor: pointer; color: var(--ink); font-size: 13px; font-weight: 650; }
+.helper-setup ol { margin: 0; padding: 0; list-style-position: inside; font-size: 13px; }
+.helper-setup li + li { margin-top: 8px; }
+.helper-setup li .command-row { margin-top: 4px; }
+.command-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; border: 1px solid #c9d3cf; background: var(--page); border-radius: 8px; padding: 2px; }
+.command-row code { display: block; padding: 7px 5px; overflow-x: auto; white-space: nowrap; font: 12px ui-monospace, Menlo, monospace; user-select: all; }
+.command-copy { width: 54px; min-height: 34px; padding: 4px; border: 0; border-radius: 5px; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; }
+.command-copy:hover { background: #e3eae6; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 
 /* v3 home */

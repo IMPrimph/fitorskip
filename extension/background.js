@@ -107,10 +107,7 @@ async function pruneCache() {
 const handlers = {
   check: (message) => checkJob(message.job, { force: message.force }),
   getCachedFit: (message) => checkJob(message.job, { cacheOnly: true }),
-  health: async () => {
-    const settings = await loadFosSettings();
-    return settings.connection.mode === 'local' ? companionHealth(settings.connection.pairingCode) : { ok: true };
-  },
+  health: (message) => companionHealth(message.pairingCode),
   openaiModels: (message) => listOpenAIModels(message.apiKey),
   contentSettings,
   // Called from a click on the page. sidePanel.open must run before any await or Chrome drops the user gesture.

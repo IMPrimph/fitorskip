@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "FitOrSkip: Hide Seen Jobs, Check Job Fit",
   "short_name": "FitOrSkip",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "See only new LinkedIn jobs: hides the ones you've viewed or applied to. One click tells you if a job fits your résumé.",
   "icons": {
     "16": "icons/icon16.png",

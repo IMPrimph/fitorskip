@@ -242,6 +242,10 @@ function renderResult() {
     <div class="result-foot"><span>${entry.cached ? 'Saved check' : 'Checked'} · ${new Date(entry.checkedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span><button class="link" data-action="recheck">Check again</button></div>`;
 }
 
+function commandRow(command) {
+  return `<div class="command-row"><code>${escapeHtml(command)}</code><button class="command-copy" data-action="copy-command" aria-label="Copy ${escapeHtml(command)}">Copy</button></div>`;
+}
+
 function renderSettings() {
   const connection = state.connectionDraft;
   const notice = state.settingsNotice ? `<div class="notice ${state.settingsNotice.kind}" role="status">${escapeHtml(state.settingsNotice.text)}</div>` : '';
@@ -257,8 +261,23 @@ function renderSettings() {
       <div class="field"><span class="field-label">Model</span><div class="row"><select id="openai-model">${(state.openaiModels.length ? state.openaiModels : [connection.openaiModel].filter(Boolean)).map((model) => `<option ${model === connection.openaiModel ? 'selected' : ''}>${escapeHtml(model)}</option>`).join('') || '<option value="">Load your models first</option>'}</select>
       <button class="button secondary shrink" data-action="load-openai-models">Load models</button></div></div>`;
   } else if (connection.mode === 'local') {
-    modeFields = `<div class="card soft small">Start the helper in a terminal: <code>npx fitorskip</code>. It prints a pairing code. Mac auto-start: <code>npm i -g fitorskip</code> then <code>fitorskip install-service</code>.</div>
-      <label class="field"><span>Pairing code</span><input type="text" id="pairing-code" value="${escapeHtml(connection.pairingCode)}" spellcheck="false"></label>
+    modeFields = `<section class="card helper-setup" aria-labelledby="helper-title">
+      <h3 id="helper-title">Start FitOrSkip Helper</h3>
+      <p>Run this in Terminal and keep it open while you use FitOrSkip.</p>
+      ${commandRow('npx fitorskip')}
+      <details><summary>Start automatically at login on macOS</summary>
+        <p>If the helper is already running in Terminal, press Ctrl+C there first. Then run these in order.</p>
+        <ol><li><span>Install the helper</span>${commandRow('npm install -g fitorskip')}</li>
+          <li><span>Start the login service</span>${commandRow('fitorskip install-service')}</li></ol>
+      </details>
+      <details><summary>Show the pairing code again</summary>
+        <p>Run this in another Terminal tab if the helper is already running.</p>
+        ${commandRow('npx fitorskip code')}
+      </details>
+      <span class="visually-hidden" role="status" data-copy-status></span>
+      </section>
+      <label class="field"><span>Pairing code</span><input type="text" id="pairing-code" value="${escapeHtml(connection.pairingCode)}" spellcheck="false" autocomplete="off" autocapitalize="off" required>
+        <small>Paste the pairing code printed in Terminal.</small></label>
       <label class="field"><span>Use</span><select id="local-provider"><option value="claude" ${connection.localProvider === 'claude' ? 'selected' : ''}>Claude Code</option><option value="codex" ${connection.localProvider === 'codex' ? 'selected' : ''}>Codex</option></select></label>
       <label class="field"><span>Model (optional)</span><input type="text" id="local-model" value="${escapeHtml(connection.localModel)}" placeholder="Blank = the tool's default"></label>`;
   }
@@ -270,7 +289,7 @@ function renderSettings() {
     <h2>AI for fit checks</h2>
     ${radio('anthropic', 'Anthropic API key', 'Pay Anthropic per check. Simplest setup.')}
     ${radio('openai', 'OpenAI API key', 'Pay OpenAI per check.')}
-    ${radio('local', 'Claude Code or Codex on this computer', 'Advanced. Uses the FitOrSkip Helper and your own Claude Code/Codex login.')}
+    ${radio('local', 'Claude Code or Codex', 'Use your local CLI with FitOrSkip Helper.')}
     ${modeFields}
     ${connection.mode !== 'none' ? '<button class="button full" data-action="save-connection">Save connection</button>' : ''}
     <h2>Your résumé</h2>${resume}
@@ -372,6 +391,19 @@ const actions = {
   'tab-mode': () => { state.pasteMode = false; render(); },
   recheck: () => runCheck(state.result.job, true),
   'copy-question': async (button) => { await navigator.clipboard.writeText(state.result.entry.fit.nextStep.text); button.textContent = 'Question copied'; },
+  'copy-command': async (button) => {
+    const code = button.previousElementSibling;
+    const status = view.querySelector('[data-copy-status]');
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = 'Copied';
+      status.textContent = 'Command copied.';
+    } catch {
+      const selection = window.getSelection();
+      selection.selectAllChildren(code);
+      status.textContent = 'Command selected. Copy it with your keyboard.';
+    }
+  },
   'open-prefs': () => { state.prefsOpen = true; go('home'); view.querySelector('[data-prefs]')?.scrollIntoView(); view.querySelector('[data-bind-root="prefsDraft.minimumPay"]')?.focus(); },
   'save-prefs': async () => {
     const preferences = Object.fromEntries(Object.entries(state.prefsDraft).map(([key, value]) => [key, value.trim()]));
@@ -395,21 +427,30 @@ const actions = {
       connection.pairingCode = document.getElementById('pairing-code').value.trim();
       connection.localProvider = document.getElementById('local-provider').value;
       connection.localModel = document.getElementById('local-model').value.trim();
+      state.connectionDraft = connection;
+      if (!connection.pairingCode) {
+        state.settingsNotice = { kind: 'error', text: 'Paste the pairing code printed in Terminal.' };
+        render();
+        return document.getElementById('pairing-code').focus();
+      }
     }
     if (!(await requestOrigin(PROVIDER_ORIGINS[connection.mode]))) { state.settingsNotice = { kind: 'error', text: 'Chrome permission is needed to reach your AI provider.' }; return render(); }
     const hasKey = connection.mode === 'local' || (connection.mode === 'anthropic' ? keys.anthropic : keys.openai);
     if (!hasKey) { state.settingsNotice = { kind: 'error', text: 'Paste your API key.' }; return render(); }
+    if (connection.mode === 'local') {
+      const health = await send('health', { pairingCode: connection.pairingCode }).catch((healthError) => ({ ok: false, code: healthError.code }));
+      if (!health.ok || !health.providers?.[connection.localProvider]) {
+        const provider = connection.localProvider === 'claude' ? 'Claude Code' : 'Codex';
+        const text = health.ok ? `FitOrSkip Helper is running but couldn't find ${provider}.`
+          : health.code === 'pairing' ? 'That pairing code did not match. Copy the current code from Terminal.'
+          : 'FitOrSkip Helper is unreachable. Start it in Terminal and try again.';
+        state.settingsNotice = { kind: 'error', text };
+        return render();
+      }
+    }
     await chrome.storage.local.set({ apiKeys: keys });
     state.settings = await saveFosSettings({ connection });
     state.hasKey = { anthropic: Boolean(keys.anthropic), openai: Boolean(keys.openai) };
-    if (connection.mode === 'local') {
-      const health = await send('health').catch((healthError) => ({ ok: false, code: healthError.code }));
-      const installed = health.providers?.[connection.localProvider];
-      if (!health.ok) state.settingsNotice = { kind: 'error', text: health.code === 'pairing' ? 'The pairing code is wrong.' : "Can't reach FitOrSkip Helper. Is it running?" };
-      else if (!installed) state.settingsNotice = { kind: 'error', text: `The helper is running, but ${connection.localProvider} isn't installed on this computer.` };
-      else { state.settingsNotice = null; return go('home'); }
-      return render();
-    }
     state.settingsNotice = null;
     go('home');
   },

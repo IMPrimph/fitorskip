@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { runStructured, isInstalled } from './providers.mjs';
 
-export const version = '2.0.0';
+export const version = '2.0.1';
 const allowedProviders = new Set(['claude', 'codex']);
 const modelPattern = /^[\w.:\-/]{0,80}$/;
 
@@ -44,6 +44,8 @@ export async function startServer({ dataDirectory, port }) {
     const origin = request.headers.origin || '';
     if (origin && !origin.startsWith('chrome-extension://')) return sendJson(response, 403, { error: 'requests from web pages are not allowed' });
     if (request.headers['x-fitorskip-code'] !== code) return sendJson(response, 401, { error: 'wrong pairing code' });
+
+    if (request.method === 'GET' && request.url === '/ready') return sendJson(response, 200, { version });
 
     if (request.method === 'GET' && request.url === '/health') {
       const [claude, codex] = await Promise.all([isInstalled('claude'), isInstalled('codex')]);
