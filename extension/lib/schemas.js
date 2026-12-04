@@ -2,12 +2,13 @@
 
 const evidenceProperties = (statuses) => ({
   type: 'object', additionalProperties: false,
-  required: ['topic', 'status', 'postingExcerpt', 'profileEvidence'],
+  required: ['topic', 'status', 'postingExcerpt', 'profileEvidence', 'profileExcerpt'],
   properties: {
     topic: { type: 'string', minLength: 1, maxLength: 120 },
     status: { enum: statuses },
     postingExcerpt: { type: ['string', 'null'], maxLength: 400 },
     profileEvidence: { type: ['string', 'null'], maxLength: 300 },
+    profileExcerpt: { type: ['string', 'null'], minLength: 1, maxLength: 300 },
   },
 });
 
@@ -28,7 +29,7 @@ export const fitSchema = {
       },
     },
     supportingItems: { type: 'array', maxItems: 2, items: evidenceProperties(['supported', 'transferable']) },
-    itemsToReview: { type: 'array', maxItems: 2, items: evidenceProperties(['unverified', 'confirmed_blocker']) },
+    itemsToReview: { type: 'array', maxItems: 2, items: evidenceProperties(['unverified', 'material_uncertainty', 'confirmed_blocker', 'required_experience_not_shown']) },
     unanswered: { type: 'array', maxItems: 2, items: { type: 'string', minLength: 1, maxLength: 160 } },
     postingConcern: {
       anyOf: [

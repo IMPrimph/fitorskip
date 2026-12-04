@@ -6,13 +6,12 @@ LinkedIn keeps showing jobs you've already opened or applied to, and for the res
 
 1. **Only new jobs (works right away, no setup).** After you install it, LinkedIn jobs marked *Viewed* or *Applied* disappear from job search and the Jobs home page. You can hide *Promoted* jobs too.
    - A small counter on the page shows how many were hidden. **Peek** shows them again, and **Next page** skips ahead when a whole page is already seen.
-   - Jobs you open during your current visit stay visible.
 2. **Is this job worth applying to? (optional).** Set up once in the side panel by clicking the toolbar icon: upload your résumé PDF and connect your AI. After that, every LinkedIn job page has a floating **Fit or skip?** button. It shows the answer in a small card on the page, with no panel needed. You get one of three answers:
    - **Worth applying**
-   - **Check first**
-   - **Probably skip**
+   - **One thing to verify**
+   - **Skip**
 
-   Each comes with one next step. **See why** shows the posting's own words next to the matching line from your résumé.
+   The card gives the main reason and shows the job requirement alongside your experience. **Full view** opens the complete result in the side panel.
 3. **Make checks smarter (optional).** Add where you can work, your minimum pay and any deal-breakers. Jobs that break them get flagged.
 
 There is no FitOrSkip server and no account. Checks run on **your own AI account**.
@@ -37,8 +36,9 @@ A check sends one request. Results are cached for 14 days per job. Changing your
 - **What the AI gets:** your résumé, with emails and phone numbers removed, plus your optional preferences.
 - **Validation:** every result is checked locally before it's shown ([`extension/lib/validate.js`](extension/lib/validate.js)):
   - Each quote must appear word-for-word in the posting.
-  - **Probably skip** needs a confirmed conflict, such as pay below your minimum or a deal-breaker, quoted from the posting.
-  - Missing evidence alone never causes a skip.
+  - Résumé and preference quotes must appear in the information you provided.
+  - **Skip** needs a quoted job requirement that conflicts with your profile or requires essential experience your résumé does not document.
+  - **One thing to verify** is reserved for a specific unresolved point that could change the recommendation. Missing optional skills can still lead to **Worth applying**.
 
 ## Install
 

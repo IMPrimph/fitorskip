@@ -7,51 +7,59 @@
 
   let settings = { ...FOS_DEFAULT_SETTINGS };
   let showHidden = false;
-  const openedThisSession = new Set(); // jobs opened since page load stay visible even after LinkedIn marks them "Viewed"
+  let markedRows = new Set();
 
   // ---------- Job cards ----------
 
   // New UI (/jobs/search-results/): cards carry componentkey="job-card-component-ref-<id>" inside [data-testid="lazy-column"].
   // Old UI (/jobs/search/, /jobs/collections/): <li data-occludable-job-id="<id>">.
   function findJobCards() {
-    const cardsByJobId = new Map(); // the new UI nests two elements with the same componentkey; keep the outer one
+    const cardsByRow = new Map();
     for (const card of document.querySelectorAll('[componentkey^="job-card-component-ref-"]')) {
       const jobId = card.getAttribute('componentkey').slice('job-card-component-ref-'.length);
-      if (!cardsByJobId.has(jobId)) cardsByJobId.set(jobId, { jobId, card, row: listRowFor(card) });
+      if (card.parentElement.closest(`[componentkey="job-card-component-ref-${CSS.escape(jobId)}"]`)) continue;
+      const row = listRowFor(card);
+      if (!cardsByRow.has(row)) cardsByRow.set(row, { jobId, row });
     }
     for (const row of document.querySelectorAll('li[data-occludable-job-id]')) {
       const jobId = row.getAttribute('data-occludable-job-id');
-      if (!cardsByJobId.has(jobId)) cardsByJobId.set(jobId, { jobId, card: row, row });
+      if (!cardsByRow.has(row)) cardsByRow.set(row, { jobId, row });
     }
-    // Jobs home (/jobs/) and other modules: each card is a link carrying ?currentJobId=<id> or /jobs/view/<id>.
-    for (const link of document.querySelectorAll('a[href*="currentJobId="], a[href*="/jobs/view/"]')) {
+    const knownRows = [...cardsByRow.keys()];
+    // On Jobs Home the title can be the only link, with the status in a sibling of that link.
+    for (const link of document.querySelectorAll(jobLinkSelector)) {
       const jobId = jobIdFromLink(link);
-      if (!jobId || cardsByJobId.has(jobId) ) continue;
-      if (textNodeCount(link) < 2) continue; // skip plain text links (textContent-based: innerText is empty once we hide the row)
-      cardsByJobId.set(jobId, { jobId, card: link, row: wrapperRowFor(link) });
+      if (!jobId || knownRows.some((row) => row.contains(link))) continue;
+      const row = linkedJobRow(link, jobId);
+      if (row && !cardsByRow.has(row)) cardsByRow.set(row, { jobId, row });
     }
-    return [...cardsByJobId.values()];
+    return cardsByRow.values();
   }
 
-  function textNodeCount(element) {
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    let count = 0;
-    for (let textNode = walker.nextNode(); textNode && count < 2; textNode = walker.nextNode()) if (textNode.textContent.trim()) count++;
-    return count;
-  }
+  const jobLinkSelector = 'a[href*="currentJobId="], a[href*="/jobs/view/"]';
 
   function jobIdFromLink(link) {
     try {
       const url = new URL(link.href);
-      return url.searchParams.get('currentJobId') || url.pathname.match(/\/jobs\/view\/(\d+)/)?.[1] || null;
+      if (url.origin !== location.origin || !url.pathname.startsWith('/jobs/')) return null;
+      const id = url.searchParams.get('currentJobId') || url.pathname.match(/\/jobs\/view\/(\d+)/)?.[1];
+      return /^\d+$/.test(id) ? id : null;
     } catch { return null; }
   }
 
-  // Climbs through single-child wrappers so hiding removes the whole list item, not just the link.
-  function wrapperRowFor(element) {
-    let node = element;
-    for (let depth = 0; depth < 6 && node.parentElement && node.parentElement.children.length === 1; depth++) node = node.parentElement;
-    return node;
+  function linkedJobRow(link, jobId) {
+    let row = null;
+    for (let node = link; node && !node.matches('main, section, ul, ol, header, footer, nav, aside, [role="list"], body'); node = node.parentElement) {
+      if (node.querySelector('h1, h2, form, [data-testid="lazy-column"]')) break;
+      if ([...node.querySelectorAll(jobLinkSelector)].some((other) => {
+        const id = jobIdFromLink(other);
+        return id && id !== jobId;
+      })) break;
+      const dismiss = node.querySelector('button[aria-label^="Dismiss" i], button[aria-label^="Hide job" i]');
+      if (node.matches('li, article, [role="listitem"]') || dismiss) return node;
+      if (!row && cardStates(node).size) row = node;
+    }
+    return row;
   }
 
   function listRowFor(card) {
@@ -67,16 +75,17 @@
     const states = new Set();
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
     for (let textNode = walker.nextNode(); textNode; textNode = walker.nextNode()) {
-      const text = textNode.textContent.trim();
-      if (text === 'Viewed') states.add('viewed');
-      else if (/^Applied\b/.test(text)) states.add('applied');
-      else if (text === 'Promoted') states.add('promoted');
+      for (const part of textNode.textContent.split(/[·•]/)) {
+        const text = part.trim();
+        if (text === 'Viewed') states.add('viewed');
+        else if (/^Applied(?:$|\s+(?:(?:on|at|today|yesterday)\b|\d))/i.test(text)) states.add('applied');
+        else if (text === 'Promoted') states.add('promoted');
+      }
     }
     return states;
   }
 
-  function shouldHide(jobId, states) {
-    if (openedThisSession.has(jobId)) return false;
+  function shouldHide(states) {
     return (settings.hideViewed && states.has('viewed'))
       || (settings.hideApplied && states.has('applied'))
       || (settings.hidePromoted && states.has('promoted'));
@@ -85,11 +94,21 @@
   let stats = { hidden: 0, viewed: 0, applied: 0, promoted: 0, visible: 0 };
   function applyHiding() {
     const next = { hidden: 0, viewed: 0, applied: 0, promoted: 0, visible: 0 };
-    for (const { jobId, card, row } of findJobCards()) {
-      const states = cardStates(card);
-      const hide = shouldHide(jobId, states);
-      row.classList.toggle('fos-hidden', hide && !showHidden);
-      card.classList.toggle('fos-dimmed', hide && showHidden);
+    const currentRows = new Set();
+    const jobs = new Map();
+    for (const { jobId, row } of findJobCards()) {
+      if (!jobs.has(jobId)) jobs.set(jobId, { rows: [], states: new Set() });
+      const job = jobs.get(jobId);
+      job.rows.push(row);
+      for (const state of cardStates(row)) job.states.add(state);
+    }
+    for (const { rows, states } of jobs.values()) {
+      const hide = shouldHide(states);
+      for (const row of rows) {
+        row.classList.toggle('fos-hidden', hide && !showHidden);
+        row.classList.toggle('fos-dimmed', hide && showHidden);
+        if (hide) currentRows.add(row);
+      }
       if (!hide) { next.visible++; continue; }
       next.hidden++;
       // Count each hidden job once, under the reason the user is most likely to recognise.
@@ -97,6 +116,10 @@
       else if (settings.hideViewed && states.has('viewed')) next.viewed++;
       else next.promoted++;
     }
+    for (const row of markedRows) {
+      if (!currentRows.has(row)) row.classList.remove('fos-hidden', 'fos-dimmed');
+    }
+    markedRows = currentRows;
     stats = next;
     updatePill(next.hidden, next.visible);
   }
@@ -130,7 +153,7 @@
   let pillHost;
   let pillRoot;
   function updatePill(hiddenCount, visibleCount) {
-    const onJobs = location.pathname.startsWith('/jobs');
+    const onJobs = onJobsPage();
     if (!pillHost) {
       pillHost = document.createElement('div');
       pillHost.id = 'fos-pill-host';
@@ -144,8 +167,9 @@
       document.body.appendChild(pillHost);
     }
     pillHost.style.display = onJobs && hiddenCount > 0 ? 'block' : 'none';
-    pillHost.style.bottom = window.innerWidth < 720 ? '72px' : '16px';
-    const signature = `${hiddenCount}|${visibleCount}|${showHidden}|${Boolean(nextPageButton())}`;
+    const width = window.innerWidth;
+    pillHost.style.bottom = width >= 480 && width < 720 ? '72px' : '16px';
+    const signature = `${hiddenCount}|${visibleCount}|${showHidden}|${settings.hidePromoted}|${Boolean(nextPageButton())}`;
     if (pillHost.dataset.signature === signature) return; // avoid re-rendering on every DOM mutation
     pillHost.dataset.signature = signature;
     pillRoot.innerHTML = pillHtml({ hiddenCount, visibleCount, showHidden, hasNext: Boolean(nextPageButton()) });
@@ -158,28 +182,45 @@
   // ---------- Current job + description ----------
 
   function currentJobId() {
-    return new URLSearchParams(location.search).get('currentJobId') || location.pathname.match(/\/jobs\/view\/(\d+)/)?.[1] || null;
+    if (!onJobsPage()) return null;
+    const id = new URLSearchParams(location.search).get('currentJobId') || location.pathname.match(/\/jobs\/view\/(\d+)/)?.[1];
+    return /^\d+$/.test(id) ? id : null;
   }
 
-  function sectionTextAfterHeading(headingPattern) {
+  function onJobsPage() {
+    return /^\/jobs(?:\/|$)/.test(location.pathname);
+  }
+
+  function sectionForHeading(headingPattern) {
     const heading = [...document.querySelectorAll('h2, h3')].find((element) => headingPattern.test(element.textContent.trim()));
-    if (!heading) return '';
+    if (!heading) return null;
     const section = heading.closest('[componentkey]') || heading.parentElement?.parentElement;
-    return (section?.innerText || '').replace(heading.textContent, '').trim();
+    return { section, text: (section?.innerText || '').replace(heading.textContent, '').trim() };
   }
 
-  function extractJob(jobId) {
-    const description = sectionTextAfterHeading(/^About the job$/i)
-      || document.querySelector('#job-details, .jobs-description__content')?.innerText?.trim() || '';
+  let lastPane = null;
+  function openJob() {
+    const jobId = currentJobId();
+    if (!jobId) return null;
+    const details = document.querySelector('#job-details, .jobs-description__content');
+    const descriptionSection = details?.innerText.trim() ? { section: details, text: details.innerText.trim() } : sectionForHeading(/^About the job$/i);
+    let description = descriptionSection?.text || '';
+    const section = descriptionSection?.section;
+    // LinkedIn can change the URL before replacing the old job's detail pane.
+    if (lastPane && jobId !== lastPane.jobId && section === lastPane.section && description === lastPane.description) description = '';
+    if (description.length >= 200) lastPane = { jobId, section, description };
     const titleParts = document.title.replace(/^\(\d+\)\s*/, '').split(' | ');
-    const cardLines = (document.querySelector(`[componentkey="job-card-component-ref-${jobId}"]`)?.innerText || '').split('\n').map((line) => line.trim()).filter(Boolean);
+    const card = document.querySelector(`[componentkey="job-card-component-ref-${jobId}"], li[data-occludable-job-id="${jobId}"]`);
+    const cardTitle = card?.querySelector('a[href*="/jobs/view/"], strong, h3, h4')?.textContent.trim();
+    const cardLines = (card?.innerText || '').split('\n').map((line) => line.trim()).filter(Boolean);
     return {
       id: jobId,
       url: `https://www.linkedin.com/jobs/view/${jobId}/`,
-      title: titleParts.length >= 3 ? titleParts[0] : (cardLines[1] || cardLines[0] || ''),
-      company: titleParts.length >= 3 ? titleParts[1] : (cardLines[2] || ''),
+      title: cardTitle || (titleParts.length >= 3 ? titleParts[0] : (cardLines[1] || cardLines[0] || '')),
+      company: card?.querySelector('.job-card-container__primary-description, .artdeco-entity-lockup__subtitle')?.textContent.trim()
+        || (titleParts.length >= 3 && (!cardTitle || titleParts[0] === cardTitle) ? titleParts[1] : (cardLines[2] || '')),
       description,
-      aboutCompany: sectionTextAfterHeading(/^About the company$/i).slice(0, 3000),
+      aboutCompany: description ? (sectionForHeading(/^About the company$/i)?.text || '').slice(0, 3000) : '',
     };
   }
 
@@ -188,26 +229,29 @@
   let scheduled = false;
   let observer;
   let timer;
+  let stopped = false;
   let lastSignature = '';
   function stop() {
+    stopped = true;
     observer?.disconnect();
     clearInterval(timer);
     pillHost?.remove();
+    for (const row of markedRows) row.classList.remove('fos-hidden', 'fos-dimmed');
     window.__fosFitCard?.stop();
+    if (chrome.runtime?.id) chrome.runtime.onMessage.removeListener(onMessage);
   }
   window.__fitOrSkipStop = stop;
 
   function tick() {
     scheduled = false;
+    if (stopped) return;
     if (!chrome.runtime?.id) return stop(); // orphaned after an update; the new copy takes over
-    if (!location.pathname.startsWith('/jobs')) { if (pillHost) pillHost.style.display = 'none'; window.__fosFitCard?.update(null); return; }
-    const jobId = currentJobId();
-    if (jobId) openedThisSession.add(jobId);
+    if (!onJobsPage()) { if (pillHost) pillHost.style.display = 'none'; window.__fosFitCard?.update(null); return; }
     applyHiding();
-    window.__fosFitCard?.update(jobId);
+    const job = openJob();
+    window.__fosFitCard?.update(job?.id ?? null);
     // Tell an open side panel when counts or the open job change, instead of it polling.
-    const hasDescription = [...document.querySelectorAll('h2, h3')].some((heading) => /^About the job$/i.test(heading.textContent.trim()));
-    const signature = JSON.stringify([stats, jobId, hasDescription]);
+    const signature = JSON.stringify([stats, job]);
     if (signature !== lastSignature) {
       lastSignature = signature;
       chrome.runtime.sendMessage({ type: 'fos:statusChanged' }).catch(() => {}); // no panel open is fine
@@ -220,31 +264,32 @@
   }
 
   // fitcard.js (the floating "Fit or skip?" button) reads the open job through this.
-  window.__fosPage = { currentJobId, extractJob, settings: () => settings };
+  window.__fosPage = { openJob, settings: () => settings };
 
   // The side panel asks what was hidden and which job is open in this tab.
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message?.type !== 'fos:status' || sender.id !== chrome.runtime.id) return false;
-    const onJobs = location.pathname.startsWith('/jobs');
-    const jobId = onJobs ? currentJobId() : null;
-    const job = jobId ? extractJob(jobId) : null;
-    sendResponse({ onJobs, stats, job, jobStatus: !job ? 'none' : job.description.length >= 200 ? 'ready' : 'loading' });
+  function onMessage(message, sender, sendResponse) {
+    if (sender.id !== chrome.runtime.id) return false;
+    if (message?.type === 'fos:status') {
+      const onJobs = onJobsPage();
+      const job = onJobs ? openJob() : null;
+      sendResponse({ onJobs, stats, job, jobStatus: !job ? 'none' : job.description.length >= 200 ? 'ready' : 'loading' });
+    }
+    if (message?.type === 'fos:settings') {
+      settings = { ...FOS_DEFAULT_SETTINGS, ...message.settings };
+      tick();
+    }
     return false;
-  });
+  }
+  chrome.runtime.onMessage.addListener(onMessage);
 
   // Extension storage is locked to trusted contexts (API keys live there), so settings come from the service worker.
-  chrome.runtime.sendMessage({ type: 'contentSettings' }).then((reply) => {
+  chrome.runtime.sendMessage({ type: 'contentSettings' }).catch(() => null).then((reply) => {
+    if (stopped) return;
     if (reply?.ok) settings = { ...FOS_DEFAULT_SETTINGS, ...reply.result };
     observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     timer = setInterval(schedule, 1000); // catches SPA URL changes that don't mutate the DOM
     tick();
   });
 
-  chrome.runtime.onMessage.addListener((message, sender) => {
-    if (message?.type === 'fos:checked' && sender.id === chrome.runtime.id) return window.__fosFitCard?.refresh();
-    if (message?.type !== 'fos:settings' || sender.id !== chrome.runtime.id) return;
-    settings = { ...FOS_DEFAULT_SETTINGS, ...message.settings };
-    applyHiding();
-  });
 })();

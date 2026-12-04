@@ -16,13 +16,12 @@ LinkedIn keeps showing jobs you've already opened or applied to, page after page
 ONLY NEW JOBS (works right away, no setup)
 • Hides jobs LinkedIn marks Viewed or Applied in job search and on the Jobs home page. You can hide Promoted jobs too.
 • A small counter shows how many it hid. Peek shows them again, and Next page skips ahead when a whole page is already seen.
-• Jobs you open during your current visit stay visible.
 
 IS THIS JOB WORTH APPLYING TO? (optional)
 • Upload your résumé PDF and connect your own AI: an Anthropic or OpenAI API key, or Claude Code/Codex on your computer.
-• On any job, click the floating "Fit or skip?" button. A small card gives one clear answer: Worth applying, Check first or Probably skip. No side panel needed.
-• Each answer comes with one next step: what to highlight, a question for the recruiter, or what to look for instead.
-• "See why" shows the proof: the posting's own words next to the matching line from your résumé.
+• Click the floating "Fit or skip?" button to check the open job.
+• The card recommends Worth applying, Skip, or One thing to verify. It shows the main reason and compares the job requirement with your résumé.
+• Open Full view for the complete result.
 • Optional: add where you can work, your minimum pay and any deal-breakers. Jobs that break them get flagged.
 
 PRIVATE BY DESIGN

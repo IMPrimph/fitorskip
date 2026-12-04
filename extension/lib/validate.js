@@ -46,7 +46,8 @@ function normalize(text) {
 }
 
 export function excerptIsInPosting(excerpt, postingText) {
-  return normalize(postingText).includes(normalize(excerpt).replace(/\.{3}|…/g, '').trim());
+  const needle = normalize(excerpt);
+  return Boolean(needle) && normalize(postingText).includes(needle);
 }
 
 const nextStepsByDecision = {
@@ -56,20 +57,45 @@ const nextStepsByDecision = {
 };
 
 // Returns a list of problems; empty means the result is safe to show.
-export function checkFitRules(fit, postingText) {
+const blockerStatuses = ['confirmed_blocker', 'required_experience_not_shown'];
+const optionalQualification = /^(?:preferred|optional|nice[- ]to[- ]have|bonus)(?:\s+(?:skills?|qualifications?|experience))?\s*:|\b(?:is|would be)\s+(?:a plus|a bonus|optional|preferred|nice to have)\b/i;
+const requiredQualification = /\b(?:must|is required|are required|mandatory)\b/i;
+
+function explicitlyOptional(excerpt, postingText) {
+  const clauses = postingText.split(/[\n;]+|(?<=[.!?])\s+/);
+  const matches = clauses.filter((clause) => excerptIsInPosting(excerpt, clause));
+  return matches.length > 0 && matches.every((clause) => optionalQualification.test(clause.trim()) && !requiredQualification.test(clause));
+}
+
+export function checkFitRules(fit, postingText, profileText) {
   const problems = [];
   if (!nextStepsByDecision[fit.decision]?.includes(fit.nextStep.kind)) problems.push('next step does not fit the decision');
-  const blockers = fit.itemsToReview.filter((item) => item.status === 'confirmed_blocker');
+  const blockers = fit.itemsToReview.filter((item) => blockerStatuses.includes(item.status));
+  const uncertainties = fit.itemsToReview.filter((item) => item.status === 'material_uncertainty');
+  const first = fit.itemsToReview[0];
   if (fit.decision === 'skip') {
-    const first = fit.itemsToReview[0];
-    if (!first || first.status !== 'confirmed_blocker' || !first.postingExcerpt || !first.profileEvidence) problems.push('skip without a sourced conflict');
+    if (!blockerStatuses.includes(first?.status)) problems.push('skip without a decisive blocker');
   } else if (blockers.length) problems.push('blocker outside a skip');
+  for (const item of blockers) {
+    if (!item.postingExcerpt || !item.profileEvidence || (item.status === 'confirmed_blocker' && !item.profileExcerpt)) {
+      problems.push('blocker without posting and profile evidence');
+    }
+    if (item.status === 'required_experience_not_shown' && item.postingExcerpt && explicitlyOptional(item.postingExcerpt, postingText)) {
+      problems.push('an optional qualification cannot be required experience');
+    }
+  }
+  if (fit.decision === 'check_first') {
+    if (first?.status !== 'material_uncertainty' || uncertainties.length !== 1) problems.push('check first without one decision-changing question');
+  } else if (uncertainties.length) problems.push('unresolved decision-changing question outside check first');
   if (fit.decision === 'apply' && !fit.supportingItems.length) problems.push('apply without supporting evidence');
   for (const item of fit.supportingItems) {
-    if (!item.postingExcerpt || !item.profileEvidence) problems.push(`supporting item "${item.topic}" lacks evidence`);
+    if (!item.postingExcerpt || !item.profileEvidence || !item.profileExcerpt) problems.push(`supporting item "${item.topic}" lacks evidence`);
   }
   const excerpts = [...fit.supportingItems, ...fit.itemsToReview].map((item) => item.postingExcerpt).filter(Boolean);
   if (fit.postingConcern) excerpts.push(fit.postingConcern.postingExcerpt);
   for (const excerpt of excerpts) if (!excerptIsInPosting(excerpt, postingText)) problems.push(`quote not found in posting: "${excerpt.slice(0, 40)}"`);
+  for (const { profileExcerpt } of [...fit.supportingItems, ...fit.itemsToReview]) {
+    if (profileExcerpt && !excerptIsInPosting(profileExcerpt, profileText)) problems.push('quote not found in the résumé or preferences');
+  }
   return problems;
 }

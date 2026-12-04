@@ -7,6 +7,8 @@ import { FIT_INSTRUCTIONS, PROMPT_VERSION, fitInput } from './lib/prompts.js';
 
 const LINKEDIN_ORIGIN = 'https://www.linkedin.com/*';
 const CACHE_DAYS = 14;
+const pendingChecks = new Map();
+const fullViewRequests = new Map();
 
 // API keys live in chrome.storage.local, so keep it away from content scripts (they get settings by message).
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
@@ -58,12 +60,6 @@ chrome.storage.onChanged.addListener((changes) => { if (changes.settings || chan
 
 // ---------- AI requests ----------
 
-// A check from the page card or the panel should show up in the other one.
-async function notifyChecked() {
-  chrome.runtime.sendMessage({ type: 'fos:checked' }).catch(() => {}); // side panel, if open
-  for (const tab of await chrome.tabs.query({ url: LINKEDIN_ORIGIN })) chrome.tabs.sendMessage(tab.id, { type: 'fos:checked' }).catch(() => {});
-}
-
 async function checkJob(job, { force, cacheOnly }) {
   const settings = await loadFosSettings();
   const { profile } = await chrome.storage.local.get('profile');
@@ -73,22 +69,32 @@ async function checkJob(job, { force, cacheOnly }) {
   if (description.length < 200) throw new ProviderError('job_short', 'Paste the main responsibilities and requirements so there is enough to check.');
   if (description.length > 30000) throw new ProviderError('job_long', 'This posting is too long. Keep the responsibilities, requirements, pay and work details.');
 
-  const cacheKey = 'fit:' + await sha256([PROMPT_VERSION, connectionLabel(settings.connection), profile.revision, job.title, job.company, description].join('|'));
+  const cacheKey = 'fit:' + await sha256(JSON.stringify([PROMPT_VERSION, connectionLabel(settings.connection), profile.revision,
+    job.id, job.title, job.company, description, job.aboutCompany]));
   if (!force) {
     const cached = (await chrome.storage.local.get(cacheKey))[cacheKey];
     if (cached && Date.now() - cached.checkedAt < CACHE_DAYS * 86_400_000) return { ...cached, cached: true };
   }
-  if (cacheOnly) return null; // the panel and the on-page card only ask what's already known
+  if (cacheOnly) return null;
+  if (!pendingChecks.has(cacheKey)) {
+    const pending = runCheck(settings, profile, job, description, cacheKey).finally(() => pendingChecks.delete(cacheKey));
+    pendingChecks.set(cacheKey, pending);
+  }
+  return pendingChecks.get(cacheKey);
+}
+
+async function runCheck(settings, profile, job, description, cacheKey) {
   const fit = await runModel(settings.connection, await secrets(), { instructions: FIT_INSTRUCTIONS, input: fitInput(profile, job), schema: fitSchema });
   const schemaErrors = validateSchema(fitSchema, fit);
-  const ruleProblems = schemaErrors.length ? [] : checkFitRules(fit, `${job.title || ''}\n${description}\n${job.aboutCompany || ''}`);
+  const profileText = [profile.resumeText, ...Object.values(profile.preferences || {})].join('\n');
+  const ruleProblems = schemaErrors.length ? [] : checkFitRules(fit, `${job.title || ''}\n${description}\n${job.aboutCompany || ''}`, profileText);
   if (schemaErrors.length || ruleProblems.length) {
     console.warn('[FitOrSkip] discarded result:', [...schemaErrors, ...ruleProblems].join('; '));
     throw new ProviderError('bad_output', 'The check came back incomplete.');
   }
   const entry = { fit, checkedAt: Date.now(), title: job.title || '', company: job.company || '', profileRevision: profile.revision };
   await chrome.storage.local.set({ [cacheKey]: entry });
-  notifyChecked();
+  chrome.runtime.sendMessage({ type: 'fos:checked' }).catch(() => {}); // side panel, if open
   return entry;
 }
 
@@ -99,7 +105,8 @@ async function pruneCache() {
 }
 
 const handlers = {
-  check: (message) => checkJob(message.job, message),
+  check: (message) => checkJob(message.job, { force: message.force }),
+  getCachedFit: (message) => checkJob(message.job, { cacheOnly: true }),
   health: async () => {
     const settings = await loadFosSettings();
     return settings.connection.mode === 'local' ? companionHealth(settings.connection.pairingCode) : { ok: true };
@@ -107,8 +114,25 @@ const handlers = {
   openaiModels: (message) => listOpenAIModels(message.apiKey),
   contentSettings,
   // Called from a click on the page. sidePanel.open must run before any await or Chrome drops the user gesture.
-  openPanel: (message, sender) => chrome.sidePanel.open({ tabId: sender.tab.id }),
+  openPanel: (message, sender) => {
+    const tabId = sender.tab.id;
+    const request = { job: message.job, expiresAt: Date.now() + 30_000 };
+    if (request.job) fullViewRequests.set(tabId, request);
+    return chrome.sidePanel.open({ tabId }).then(() => {
+      if (request.job) chrome.runtime.sendMessage({ type: 'fos:fullView' }).catch(() => {});
+    }, (error) => {
+      if (fullViewRequests.get(tabId) === request) fullViewRequests.delete(tabId);
+      throw error;
+    });
+  },
+  takeFullView: (message) => {
+    const request = fullViewRequests.get(message.tabId);
+    fullViewRequests.delete(message.tabId);
+    return request?.expiresAt > Date.now() ? request.job : null;
+  },
 };
+
+chrome.tabs.onRemoved.addListener((tabId) => fullViewRequests.delete(tabId));
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const handler = handlers[message?.type];

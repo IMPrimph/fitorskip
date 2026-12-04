@@ -152,7 +152,7 @@ function renderSetup() {
     ? `<div class="step-row done"><span class="tick" aria-hidden="true">✓</span><div class="body"><b>AI connected</b><div class="muted small">${escapeHtml(providerName(state.settings.connection))}</div></div></div>`
     : `<div class="step-row"><span class="tick" aria-hidden="true">2</span><div class="body"><b>Connect your AI</b><div class="muted small">Your Anthropic or OpenAI key, or Claude Code/Codex on this computer. Checks use your own account.</div>
         <button class="button secondary" style="margin-top:8px" data-go="settings">Connect AI</button></div></div>`;
-  return `<p class="muted">Get a clear answer for any job: worth applying, check first, or probably skip, with the posting's own words as proof.</p>${resumeStep}${aiStep}`;
+  return `<p class="muted">Compare the job's requirements with the work shown in your résumé.</p>${resumeStep}${aiStep}`;
 }
 
 function renderCheck() {
@@ -191,7 +191,7 @@ function renderPreferences() {
     <summary><b>Make checks smarter</b> <span class="muted small">(optional)</span></summary>
     <p class="muted small">Your résumé says what you've done. These say what you'll accept, so jobs that break them get flagged.</p>
     <label class="field"><span>Where can you work?</span><input type="text" data-bind-root="prefsDraft.where" value="${escapeHtml(draft.where)}" placeholder="e.g. Remote in India, or hybrid in Bengaluru"><small>Write "only" if nothing else works.</small></label>
-    <label class="field"><span>Minimum pay</span><input type="text" data-bind-root="prefsDraft.minimumPay" value="${escapeHtml(draft.minimumPay)}" placeholder="e.g. ₹30 lakh a year base, or $120k total"><small>Jobs whose whole posted range is below this are marked "Probably skip".</small></label>
+    <label class="field"><span>Minimum pay</span><input type="text" data-bind-root="prefsDraft.minimumPay" value="${escapeHtml(draft.minimumPay)}" placeholder="e.g. ₹30 lakh a year base, or $120k total"><small>Jobs whose whole posted range is below this are marked "Skip".</small></label>
     <label class="field"><span>Deal-breakers</span><input type="text" data-bind-root="prefsDraft.dealBreakers" value="${escapeHtml(draft.dealBreakers)}" placeholder="e.g. no night shifts, no sales targets"><small>Separate with commas.</small></label>
     <div class="row"><button class="button secondary shrink" data-action="save-prefs">Save</button>${state.prefsSaved ? '<span class="ok-text">Saved</span>' : ''}</div>
   </details>`;
@@ -207,7 +207,8 @@ function renderHome() {
 function evidenceHtml(item) {
   return `<div class="evidence"><div class="topic">${escapeHtml(item.topic)}<span class="status ${item.status}">${FOS_COPY.statusLabels[item.status]}</span></div>
     ${item.postingExcerpt ? `<div class="quote"><b>The posting:</b> "${escapeHtml(item.postingExcerpt)}"</div>` : '<div class="quote"><b>The posting</b> leaves this unclear.</div>'}
-    ${item.profileEvidence ? `<div class="quote"><b>You:</b> ${escapeHtml(item.profileEvidence)}</div>` : '<div class="quote"><b>Your résumé</b> leaves this unclear.</div>'}</div>`;
+    ${item.profileEvidence ? `<div class="quote"><b>Your profile:</b> ${escapeHtml(item.profileEvidence)}
+      ${item.profileExcerpt ? `<div class="profile-excerpt">“${escapeHtml(item.profileExcerpt)}”</div>` : ''}</div>` : ''}</div>`;
 }
 
 function nudge() {
@@ -221,7 +222,7 @@ function renderResult() {
   const { entry, job } = state.result;
   const fit = entry.fit;
   const decision = FOS_COPY.decisions[fit.decision];
-  const evidence = [...fit.itemsToReview, ...fit.supportingItems];
+  const evidence = fit.decision === 'apply' ? [...fit.supportingItems, ...fit.itemsToReview] : [...fit.itemsToReview, ...fit.supportingItems];
   const hint = nudge();
   return `<button class="link back" data-action="back-home">← Back</button>
     <div class="result-job">${escapeHtml(job.title || 'Pasted job posting')}${job.company ? ` · ${escapeHtml(job.company)}` : ''}</div>
@@ -231,12 +232,12 @@ function renderResult() {
       ${fit.evidenceCoverage === 'limited' ? '<div class="limited">Evidence is limited</div>' : ''}
     </section>
     ${fit.postingConcern ? `<div class="concern"><b>Verify this first.</b> ${escapeHtml(fit.postingConcern.note)}<div style="margin-top:4px">${escapeHtml(fit.postingConcern.verify)}</div></div>` : ''}
-    <section class="next-step"><h3>${FOS_COPY.nextStepTitles[fit.nextStep.kind]}</h3><p>${escapeHtml(fit.nextStep.text)}</p>
-      ${fit.nextStep.kind === 'ask_recruiter' ? '<button class="button secondary" data-action="copy-question">Copy question</button>' : ''}</section>
-    ${evidence.length || fit.unanswered.length ? `<details class="why"><summary>See why</summary>
+    ${evidence.length || fit.unanswered.length ? `<section class="why" aria-label="How the job compares to your profile">
       ${evidence.map(evidenceHtml).join('')}
       ${fit.unanswered.length ? `<div class="evidence"><div class="topic">Still to confirm</div><ul class="small" style="margin:4px 0 0;padding-left:18px">${fit.unanswered.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>` : ''}
-    </details>` : ''}
+    </section>` : ''}
+    <section class="next-step"><h3>${FOS_COPY.nextStepTitles[fit.nextStep.kind]}</h3><p>${escapeHtml(fit.nextStep.text)}</p>
+      ${fit.nextStep.kind === 'ask_recruiter' ? '<button class="button secondary" data-action="copy-question">Copy question</button>' : ''}</section>
     ${hint ? `<div class="notice" style="margin-top:12px">${hint} <button class="link" data-action="open-prefs">Add it</button></div>` : ''}
     <div class="result-foot"><span>${entry.cached ? 'Saved check' : 'Checked'} · ${new Date(entry.checkedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span><button class="link" data-action="recheck">Check again</button></div>`;
 }
@@ -283,7 +284,10 @@ function renderSettings() {
 
 // ---------- LinkedIn tab ----------
 
+let tabRefresh = 0;
+let initialized = false;
 async function refreshTab() {
+  const refreshId = ++tabRefresh;
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   let next = { isLinkedIn: false };
   if (tab?.url?.startsWith('https://www.linkedin.com/')) {
@@ -291,10 +295,15 @@ async function refreshTab() {
     try { reply = await chrome.tabs.sendMessage(tab.id, { type: 'fos:status' }); } catch { /* script not ready yet */ }
     next = { isLinkedIn: true, onJobs: reply?.onJobs ?? false, stats: reply?.stats || null, job: reply?.job || null, jobStatus: reply?.jobStatus || 'none' };
   }
+  if (refreshId !== tabRefresh) return;
   const changed = JSON.stringify(next) !== JSON.stringify(state.tab);
   const jobChanged = changed && JSON.stringify([next.job, next.jobStatus]) !== JSON.stringify([state.tab.job, state.tab.jobStatus]);
   state.tab = next;
-  if (jobChanged) await lookUpTabEntry();
+  if (jobChanged) {
+    state.tabEntry = null;
+    await lookUpTabEntry();
+  }
+  if (refreshId !== tabRefresh) return;
   // Don't re-render under someone who is typing.
   const typing = view.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (changed && state.screen === 'home' && !typing) render();
@@ -303,10 +312,24 @@ async function refreshTab() {
 // Same cache the on-page card uses, so both show the same answer.
 async function lookUpTabEntry() {
   const { job, jobStatus } = state.tab;
-  state.tabEntry = job && jobStatus === 'ready' ? await send('check', { job, cacheOnly: true }).catch(() => null) : null;
+  const entry = job && jobStatus === 'ready' ? await send('getCachedFit', { job }).catch(() => null) : null;
+  if (state.tab.job === job) state.tabEntry = entry;
+}
+
+async function openRequestedResult() {
+  if (!initialized) return;
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab) return;
+  const job = await send('takeFullView', { tabId: tab.id }).catch(() => null);
+  if (!job) return;
+  const entry = await send('getCachedFit', { job }).catch(() => null);
+  if (!entry) return;
+  state.result = { entry, job };
+  go('result');
 }
 
 chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === 'fos:fullView') openRequestedResult();
   if (message?.type !== 'fos:checked') return;
   lookUpTabEntry().then(() => { if (state.screen === 'home' && !state.checking) render(); });
 });
@@ -464,6 +487,8 @@ view.addEventListener('change', async (changeEvent) => {
   state.profile = stored.profile?.resumeText ? stored.profile : null; // v2 structured profiles are replaced by a résumé
   state.prefsDraft = { where: '', minimumPay: '', dealBreakers: '', ...(state.profile?.preferences || {}) };
   state.hasKey = { anthropic: Boolean(stored.apiKeys?.anthropic), openai: Boolean(stored.apiKeys?.openai) };
+  initialized = true;
   render();
   refreshTab();
+  openRequestedResult();
 })();

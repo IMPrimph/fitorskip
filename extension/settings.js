@@ -32,14 +32,18 @@ globalThis.saveFosSettings = async function saveFosSettings(changes) {
 globalThis.FOS_COPY = {
   decisions: {
     apply: { word: 'Worth applying', icon: '✓' },
-    check_first: { word: 'Check first', icon: '?' },
-    skip: { word: 'Probably skip', icon: '✕' },
+    check_first: { word: 'One thing to verify', icon: '?' },
+    skip: { word: 'Skip', icon: '✕' },
   },
   nextStepTitles: {
     lead_with: 'What to highlight', ask_recruiter: 'Ask the recruiter', verify_detail: 'What to verify',
     edit_profile: 'Add this to your résumé or preferences', move_on: 'What to look for next',
   },
-  statusLabels: { supported: 'Matches', transferable: 'Related experience', unverified: 'Still unclear', confirmed_blocker: 'Confirmed conflict' },
+  statusLabels: {
+    supported: 'Matches', transferable: 'Related experience', unverified: 'Unclear',
+    material_uncertainty: 'Could change the verdict', confirmed_blocker: 'Deal-breaker',
+    required_experience_not_shown: 'Required experience not shown',
+  },
 };
 
 globalThis.fosErrorCopy = function fosErrorCopy(code, message) {
