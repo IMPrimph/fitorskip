@@ -42,7 +42,7 @@ A check sends one request. Results are cached for 14 days per job. Changing your
 
 ## Install
 
-- **Chrome Web Store:** _link coming after review_
+- **Chrome Web Store:** [Install FitOrSkip](https://chromewebstore.google.com/detail/ngndmccmagmojnadigaijofonkgobfdj)
 - **From source:**
   1. Run `cd build && npm install && npm run build`. This bundles the Anthropic SDK and pdf.js into `extension/vendor/`.
   2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `extension/`.
@@ -57,6 +57,8 @@ See [PRIVACY.md](PRIVACY.md). Your résumé, keys and results stay in this brows
 - `companion/`: the `fitorskip` npm package (FitOrSkip Helper). It has no dependencies, binds to `127.0.0.1` only, requires the pairing code and rejects requests from web pages.
 - `build/`: bundles the Anthropic SDK and pdf.js for the extension.
 - `store/`: Chrome Web Store listing text and image sources.
+
+For release commands, publishing, and helper troubleshooting, see the [release runbook](docs/RELEASING.md).
 
 If hiding stops working because LinkedIn changed its markup, open an issue with the page's URL path (for example `/jobs/search-results/`).
 
