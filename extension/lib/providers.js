@@ -79,6 +79,11 @@ async function runCompanion({ pairingCode, localProvider, localModel }, { instru
   } catch { throw new ProviderError('companion_down', 'FitOrSkip Helper is not running on this computer.'); }
   const body = await response.json().catch(() => ({}));
   if (response.status === 401) throw new ProviderError('pairing', 'The pairing code is wrong or expired.');
+  // The helper passes the CLI's own error through; a lapsed CLI login is fixed in Terminal, not in Settings.
+  if (!response.ok && /oauth|failed to authenticate|not logged in|\/login|please log ?in/i.test(body.error || '')) {
+    const [cliName, loginCommand] = localProvider === 'codex' ? ['Codex', 'codex login'] : ['Claude Code', 'claude auth login'];
+    throw new ProviderError('cli_login', `${cliName} is signed out on this computer. Run "${loginCommand}" in Terminal, then try again.`);
+  }
   if (!response.ok) throw new ProviderError('provider', body.error || `Helper error ${response.status}`);
   return body.result;
 }

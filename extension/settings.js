@@ -50,6 +50,7 @@ globalThis.fosErrorCopy = function fosErrorCopy(code, message) {
   const copies = {
     companion_down: ["FitOrSkip Helper isn't running", 'Start it on this computer (npx fitorskip), then try again.', 'settings'],
     pairing: ['Connect FitOrSkip Helper', 'Paste the pairing code the helper printed in Settings.', 'settings'],
+    cli_login: ['Sign in to your AI again', message, null],
     auth: ['Check your API key', message, 'settings'],
     config: ['Finish connecting AI', message, 'settings'],
     limit: ["You've reached your usage limit", message, null],
