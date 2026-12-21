@@ -1,0 +1,5 @@
+/* The panel's second layer: a cool grey ground under white sections. */
+html body { background: #f4f5f7; }
+.topbar { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid var(--mantine-color-gray-2); }
+.tabular { font-variant-numeric: tabular-nums; }
+::selection { background: #dbe4ff; }

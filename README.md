@@ -9,6 +9,7 @@ LinkedIn keeps showing jobs you've already opened or applied to, and for the res
    - **More filters** in the side panel:
      - **Only show jobs in** your cities. Other spellings (Bangalore, Bengaluru) and nearby areas (Greater Chennai Area) count. Remote jobs and jobs that name only a state or country still show.
      - **Hide companies** and **Hide titles with** words. Whole words, so `Java` doesn't hide JavaScript jobs.
+     - On any open job, **Hide company** (next to **Fit or skip?**) adds its company to Hide companies in one click, with **Undo**.
 2. **Is this job worth applying to? (optional).** Set up once in the side panel by clicking the toolbar icon: upload your résumé PDF and connect your AI. After that, every LinkedIn job page has a floating **Fit or skip?** button. It shows the answer in a small card on the page, with no panel needed. You get one of three answers:
    - **Worth applying**
    - **Long shot**: the work fits, but you're clearly outside the bar (for example far fewer years than asked)
@@ -47,7 +48,7 @@ A check sends one request. Results are cached for 14 days per job. Changing your
 
 - **Chrome Web Store:** [Install FitOrSkip](https://chromewebstore.google.com/detail/ngndmccmagmojnadigaijofonkgobfdj)
 - **From source:**
-  1. Run `cd build && npm install && npm run build`. This bundles the Anthropic SDK and pdf.js into `extension/vendor/`.
+  1. Run `cd build && npm install && npm run build`. This bundles the Anthropic SDK and pdf.js into `extension/vendor/`, and the side panel (React + Mantine, source in `build/sidepanel/`) into `extension/ui/`. After changing only the side panel, `npm run build:ui` is enough.
   2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `extension/`.
 
 ## Privacy

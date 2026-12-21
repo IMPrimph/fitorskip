@@ -3,8 +3,6 @@
 (() => {
   document.getElementById('fos-fit-host')?.remove(); // left behind by a copy from before an extension update
   const page = window.__fosPage;
-  const colors = { apply: '#17623e', long_shot: '#775000', skip: '#9a351f' };
-  const backgrounds = { apply: '#e8f5ee', long_shot: '#fff4dc', skip: '#fdece7' };
 
   let jobId = null;
   let job = null;
@@ -13,6 +11,8 @@
   let entry = null;
   let failure = null; // { title, body, fix }
   let notice = ''; // shown when Chrome won't open the side panel from here
+  let hiddenCompany = null; // company just hidden with "Hide company", offered for undo
+  let toastTimer;
 
   const host = document.createElement('div');
   host.id = 'fos-fit-host';
@@ -27,40 +27,61 @@
   const css = `
     :host { all: initial; }
     * { box-sizing: border-box; }
-    .wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1c2b25; }
-    .launcher { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: #12372a; color: #fff;
-      font: 700 14px system-ui, -apple-system, sans-serif; box-shadow: 0 10px 24px -10px rgba(18,55,42,.7); }
-    .launcher:hover { background: #1b4a39; }
-    button:focus-visible { outline: 3px solid #ff7a59; outline-offset: 2px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #ff7a59; flex: none; }
-    .card { width: min(380px, calc(100vw - 32px)); max-height: min(520px, calc(100dvh - 138px)); display: flex; flex-direction: column; background: #fff; border-radius: 16px; overflow: hidden;
-      box-shadow: 0 18px 40px -12px rgba(18,55,42,.45), 0 0 0 1px rgba(18,55,42,.12); }
-    .bar { display: flex; align-items: start; gap: 10px; padding: 8px 8px 8px 16px; border-bottom: 1px solid #e2e8e5; }
-    .job { flex: 1; min-width: 0; padding: 6px 0; font-size: 13px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
-    .company { display: block; font-size: 12px; font-weight: 400; color: #5d6b65; }
-    .icon { all: unset; cursor: pointer; width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 8px; color: #5d6b65; font-size: 16px; }
-    .icon:hover { background: #f3f6f4; color: #12372a; }
-    .body { overflow: auto; padding: 16px; overflow-wrap: anywhere; }
-    .verdict { border-radius: 12px; padding: 12px 14px; }
-    .word { display: flex; align-items: center; gap: 8px; font: 800 20px/1.2 ui-rounded, 'SF Pro Rounded', system-ui; margin: 0 0 4px; }
-    .verdict p { margin: 0; font-size: 15px; }
-    .concern { border-left: 4px solid #b93a1f; background: #fdece7; border-radius: 4px 10px 10px 4px; padding: 8px 10px; margin-top: 10px; font-size: 13px; }
-    .comparison { display: grid; gap: 10px; margin: 12px 0 0; padding: 2px 2px 0; }
-    .comparison dt { font-weight: 700; font-size: 13px; color: #12372a; }
-    .comparison dd { margin: 2px 0 0; font-size: 14px; }
-    .ghost { all: unset; cursor: pointer; border-radius: 5px; padding: 6px 3px; color: #0a66c2; font-weight: 650; font-size: 13px; }
-    .ghost:hover { text-decoration: underline; }
-    .pill { all: unset; cursor: pointer; margin-top: 8px; display: inline-block; padding: 6px 12px; border-radius: 999px; border: 1px solid #c9d3cf; font-weight: 700; font-size: 13px; color: #12372a; }
-    .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 6px; border-top: 1px solid #e2e8e5; }
-    .foot button { min-height: 36px; box-sizing: border-box; }
-    .thinking { display: flex; align-items: center; gap: 10px; padding: 6px 2px; font-weight: 600; }
-    .spinner { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #e2e8e5; border-top-color: #12372a; animation: spin .9s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
-    .error { background: #fdece7; color: #b93a1f; border-radius: 10px; padding: 10px 12px; font-weight: 600; }
-    .error div { font-weight: 400; color: #1c2b25; margin-top: 2px; }
-    .facts { margin: 10px 2px 0; font-size: 13px; font-weight: 600; color: #5d6b65; }
-    .unclear { margin-top: 12px; padding: 8px 10px; border-radius: 10px; background: #f3f6f4; font-size: 13px; }`;
+    .wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #111827; }
+    svg { flex: none; display: block; }
+    button { font: inherit; }
+    button:focus-visible { outline: 2px solid #1971c2; outline-offset: 2px; }
+    .launcher { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; background: #1f2430; color: #fff;
+      font: 650 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; box-shadow: 0 10px 24px -10px rgba(15,19,26,.55); transition: background-color 150ms ease-out; }
+    .launcher:hover { background: #353c48; }
+    .launcher:focus-visible { outline: 2px solid #1971c2; outline-offset: 2px; }
+    .card { width: min(380px, calc(100vw - 32px)); max-height: min(540px, calc(100dvh - 138px)); display: flex; flex-direction: column; background: #fff; border-radius: 12px; overflow: hidden;
+      border: 1px solid rgba(17,24,39,.08); box-shadow: 0 20px 44px -16px rgba(17,24,39,.4); }
+    .bar { display: flex; align-items: flex-start; gap: 8px; padding: 12px 8px 10px 16px; border-bottom: 1px solid #eef0f2; }
+    .job { flex: 1; min-width: 0; padding-top: 4px; font-size: 13px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
+    .company { display: block; font-size: 12px; font-weight: 400; color: #5b6270; }
+    .icon { all: unset; cursor: pointer; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: #5b6270; }
+    .icon:hover { background: #f1f3f5; color: #111827; }
+    .body { overflow: auto; padding: 14px 16px 12px; overflow-wrap: anywhere; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-weight: 650; font-size: 14px; }
+    .headline { margin: 10px 0 0; font-size: 16px; line-height: 1.35; font-weight: 650; }
+    .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .fact { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; background: #f1f3f5; color: #343b46; font-size: 12.5px; font-weight: 600; }
+    .fact svg { color: #5b6270; }
+    .compare { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #f8f9fa; border: 1px solid #eef0f2; display: grid; gap: 6px; font-size: 13.5px; }
+    .compare b { font-weight: 650; }
+    .note { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: #4a5260; }
+    .note svg { margin-top: 1px; color: #5b6270; }
+    .alert { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fdeceb; color: #7a1d14; font-size: 13px; }
+    .alert svg { color: #b42318; margin-top: 1px; }
+    .alert b { display: block; color: #b42318; font-weight: 650; }
+    .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 8px; border-top: 1px solid #eef0f2; }
+    .link { all: unset; cursor: pointer; padding: 6px 2px; color: #1971c2; font-weight: 600; font-size: 13px; border-radius: 4px; }
+    .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .action { all: unset; cursor: pointer; margin-top: 10px; display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 8px; background: #1f2430; color: #fff; font-weight: 650; font-size: 13px; }
+    .action:hover { background: #353c48; }
+    .status { font-size: 13px; color: #4a5260; margin-bottom: 10px; }
+    .skeleton { height: 12px; border-radius: 6px; margin-top: 8px; background: linear-gradient(90deg, #eef0f2 0%, #f8f9fa 50%, #eef0f2 100%); background-size: 200% 100%; animation: shimmer 1.2s ease-in-out infinite; }
+    .skeleton.chip { width: 110px; height: 26px; border-radius: 999px; margin-top: 0; }
+    @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .hide-co { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; background: #fff; color: #111827;
+      border: 1px solid rgba(17,24,39,.12); font-weight: 600; font-size: 13px; box-shadow: 0 10px 24px -12px rgba(17,24,39,.35); transition: background-color 150ms ease-out; }
+    .hide-co:hover { background: #f1f3f5; }
+    .hide-co:focus-visible { outline: 2px solid #1971c2; outline-offset: 2px; }
+    .hide-co svg { color: #4a5260; }
+    .toast { display: flex; align-items: center; gap: 12px; max-width: min(380px, calc(100vw - 32px)); padding: 8px 8px 8px 14px; border-radius: 10px; background: #1f2430; color: #fff;
+      font-size: 13px; box-shadow: 0 10px 24px -10px rgba(15,19,26,.55); overflow-wrap: anywhere; }
+    .toast .link { color: #8cc4ff; flex: none; padding: 4px 6px; }
+    @media (max-width: 719px) { .hide-co .label { display: none; } .hide-co { padding: 0 12px; } }
+    @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .launcher, .hide-co { transition: none; } }`;
+
+  // Location · work mode · pay · experience asked, as icon chips you can read in one glance.
+  function factsHtml(facts) {
+    if (!facts) return '';
+    const items = [['mapPin', facts.location], ['building', FOS_COPY.workModes[facts.workMode]], ['cash', facts.pay], ['stairs', facts.experienceAsked]].filter(([, value]) => value);
+    return items.length ? `<div class="facts">${items.map(([icon, value]) => `<span class="fact">${fosIcon(icon, 14)}${escapeHtml(value)}</span>`).join('')}</div>` : '';
+  }
 
   // One comparison: the strongest match for "apply", otherwise the most important gap.
   function comparisonHtml(fit) {
@@ -68,45 +89,71 @@
     if (!item) return '';
     const asks = item.postingQuote ? `“${escapeHtml(item.postingQuote)}”` : escapeHtml(item.requirement);
     const yours = item.evidence ?? item.detail;
-    return `<dl class="comparison">
-      <div><dt>What the job asks for</dt><dd>${asks}</dd></div>
-      ${yours ? `<div><dt>Your profile</dt><dd>${escapeHtml(yours)}</dd></div>` : ''}
-    </dl>`;
+    return `<div class="compare"><div><b>Job asks</b> ${asks}</div>${yours ? `<div><b>You</b> ${escapeHtml(yours)}</div>` : ''}</div>`;
+  }
+
+  function alertHtml(title, body, icon = 'alertCircle') {
+    return `<div class="alert" role="alert">${fosIcon(icon, 16)}<div><b>${escapeHtml(title)}</b>${escapeHtml(body)}</div></div>`;
   }
 
   function bodyHtml() {
-    return (notice ? `<div class="error" role="alert">Open FitOrSkip from the toolbar<div>${escapeHtml(notice)}</div></div>` : '') + phaseHtml();
+    return (notice ? alertHtml('Open FitOrSkip from the toolbar', notice) : '') + phaseHtml();
   }
 
   function phaseHtml() {
     if (phase === 'idle') return '';
-    if (phase === 'checking') return '<div class="thinking" role="status"><span class="spinner" aria-hidden="true"></span>Checking against your résumé…</div>';
+    if (phase === 'checking') {
+      return `<div class="status" role="status">Checking against your résumé…</div><div class="skeleton chip"></div>
+        <div class="skeleton" style="width:92%;margin-top:12px"></div><div class="skeleton" style="width:70%"></div><div class="skeleton" style="width:84%;margin-top:14px"></div>`;
+    }
     if (phase === 'error') {
-      const action = failure.fix === 'settings' || failure.fix === 'setup' ? '<button class="pill" data-action="full">Open FitOrSkip</button>' : '<button class="pill" data-action="recheck">Try again</button>';
-      return `<div class="error" role="alert">${escapeHtml(failure.title)}<div>${escapeHtml(failure.body)}</div></div>${action}`;
+      const action = failure.fix === 'settings' || failure.fix === 'setup' ? '<button class="action" data-action="full">Open FitOrSkip</button>' : '<button class="action" data-action="recheck">Try again</button>';
+      return alertHtml(failure.title, failure.body) + action;
     }
     const fit = entry.fit;
-    const decision = FOS_COPY.decisions[fit.decision];
-    const facts = fosFactsLine(fit.facts);
-    return `<section class="verdict" style="background:${backgrounds[fit.decision]}">
-        <h2 class="word" style="color:${colors[fit.decision]}"><span aria-hidden="true">${decision.icon}</span>${decision.word}</h2>
-        <p>${escapeHtml(fit.headline)}</p></section>
-      ${facts ? `<p class="facts">${escapeHtml(facts)}</p>` : ''}
+    const [text, background, icon] = FOS_TONES[fit.decision] || FOS_TONES.long_shot;
+    return `<div class="badge" style="color:${text};background:${background}">${fosIcon(icon, 15, 2.25)}${escapeHtml(FOS_COPY.decisions[fit.decision].word)}</div>
+      <p class="headline">${escapeHtml(fit.headline)}</p>
+      ${factsHtml(fit.facts)}
       ${comparisonHtml(fit)}
-      ${fit.unclear ? `<div class="unclear">${escapeHtml(fit.unclear)}</div>` : ''}
-      ${fit.postingConcern ? `<div class="concern"><b>Verify this first.</b> ${escapeHtml(fit.postingConcern.note)} ${escapeHtml(fit.postingConcern.verify)}</div>` : ''}
-      <div class="foot"><button class="ghost" data-action="full">Full view</button><button class="ghost" data-action="recheck">Check again</button></div>`;
+      ${fit.unclear ? `<div class="note">${fosIcon('helpCircle', 15)}<span>${escapeHtml(fit.unclear)}</span></div>` : ''}
+      ${fit.postingConcern ? alertHtml('Check this before applying', `${fit.postingConcern.note} ${fit.postingConcern.verify}`, 'alertTriangle') : ''}
+      <div class="foot"><button class="link" data-action="full">Full view</button><button class="link" data-action="recheck">Check again</button></div>`;
   }
 
   function launcherHtml() {
-    return `<button class="launcher" data-action="toggle" aria-expanded="${open}"><span class="dot" aria-hidden="true"></span>${open ? 'Close' : 'Fit or skip?'}</button>`;
+    const company = page.openJob()?.company?.trim();
+    const hideButton = company ? `<button class="hide-co" data-action="hide-company" title="Hide all jobs from ${escapeHtml(company)}" aria-label="Hide all jobs from ${escapeHtml(company)}">${fosIcon('eyeOff', 16)}<span class="label">Hide company</span></button>` : '';
+    const toast = hiddenCompany ? `<div class="toast" role="status"><span>Hiding jobs from <b>${escapeHtml(hiddenCompany)}</b></span><button class="link" data-action="undo-hide">Undo</button></div>` : '';
+    return `${toast}<div class="row">${hideButton}<button class="launcher" data-action="toggle" aria-expanded="${open}">${open ? `${fosIcon('x', 16, 2)}Close` : 'Fit or skip?'}</button></div>`;
+  }
+
+  // Adds the open job's company to Hide companies; the background saves it and every LinkedIn tab re-hides.
+  function hideCompany() {
+    const company = page.openJob()?.company?.trim();
+    if (!company) return;
+    chrome.runtime.sendMessage({ type: 'hideCompany', company }).catch(() => null).then((reply) => {
+      if (!reply?.ok) return;
+      hiddenCompany = company;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { hiddenCompany = null; render(); }, 8000);
+      render();
+    });
+  }
+
+  function undoHideCompany() {
+    const company = hiddenCompany;
+    hiddenCompany = null;
+    clearTimeout(toastTimer);
+    render();
+    chrome.runtime.sendMessage({ type: 'unhideCompany', company }).catch(() => {});
   }
 
   function render() {
     const focusedAction = root.activeElement?.dataset.action;
     const card = open ? `<div class="card" role="dialog" aria-label="Fit or skip">
         <div class="bar"><span class="job">${escapeHtml(job?.title || 'This job')}${job?.company ? `<span class="company">${escapeHtml(job.company)}</span>` : ''}</span>
-          <button class="icon" data-action="close" aria-label="Close">✕</button></div>
+          <button class="icon" data-action="close" aria-label="Close">${fosIcon('x', 18)}</button></div>
         <div class="body">${bodyHtml()}</div></div>` : '';
     root.innerHTML = `<style>${css}</style><div class="wrap">${card}${launcherHtml()}</div>`;
     if (focusedAction) (root.querySelector(`[data-action="${focusedAction}"]`) || root.querySelector(open ? '.icon' : '.launcher'))?.focus();
@@ -153,6 +200,8 @@
     if (action === 'full') return openFullView();
     if (action === 'close') return close();
     if (action === 'recheck') return check(true);
+    if (action === 'hide-company') return hideCompany();
+    if (action === 'undo-hide') return undoHideCompany();
     if (action === 'toggle') {
       if (open) return close();
       if (!page.settings().fitReady) return openFullView(); // setup happens in the side panel

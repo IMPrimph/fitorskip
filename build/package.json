@@ -3,15 +3,20 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild anthropic-entry.js --bundle --format=esm --platform=browser --minify --outfile=../extension/vendor/anthropic.js && cp node_modules/pdfjs-dist/build/pdf.min.mjs node_modules/pdfjs-dist/build/pdf.worker.min.mjs ../extension/vendor/ && cp node_modules/tom-select/dist/js/tom-select.complete.min.js node_modules/tom-select/dist/css/tom-select.css ../extension/vendor/",
-    "zip": "cd ../extension && rm -f ../store/dist/fitorskip.zip && zip -qr ../store/dist/fitorskip.zip . -x '.*'"
+    "build": "esbuild anthropic-entry.js --bundle --format=esm --platform=browser --minify --outfile=../extension/vendor/anthropic.js && cp node_modules/pdfjs-dist/build/pdf.min.mjs node_modules/pdfjs-dist/build/pdf.worker.min.mjs ../extension/vendor/ && npm run build:ui",
+    "zip": "cd ../extension && rm -f ../store/dist/fitorskip.zip && zip -qr ../store/dist/fitorskip.zip . -x '.*'",
+    "build:ui": "esbuild sidepanel/main.jsx --bundle --format=esm --platform=browser --target=chrome116 --minify --jsx=automatic --loader:.js=jsx --define:process.env.NODE_ENV=\\\"production\\\" --outdir=../extension/ui --entry-names=sidepanel"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.16.0",
     "esbuild": "0.28.2"
   },
   "devDependencies": {
+    "@mantine/core": "9.9.1",
+    "@mantine/hooks": "9.9.1",
+    "@tabler/icons-react": "3.60.0",
     "pdfjs-dist": "6.5.438",
-    "tom-select": "2.7.0"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

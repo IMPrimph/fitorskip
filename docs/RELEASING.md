@@ -28,20 +28,23 @@ npm view fitorskip dist-tags --json --prefer-online
 
 ## 2. Validate the changes
 
-Use Node 22 for repository checks. The helper supports Node 18 or later. If dependencies or the vendor bundle changed, rebuild and include the intended files under `extension/vendor/`.
+Use Node 22 for repository checks. The helper supports Node 18 or later. If dependencies or the vendor bundle changed, rebuild and include the intended files under `extension/vendor/`. The side panel is React + Mantine source in `build/sidepanel/`. It's bundled into `extension/ui/` (committed, like `vendor/`), so rebuild it after any change there or to `extension/settings.js` or `extension/lib/prompts.js`.
 
 ```sh
-# Only when the vendor bundle needs rebuilding
+# Only when the vendor bundle needs rebuilding (also rebuilds the side panel)
 npm ci --prefix build
 npm run build --prefix build
 
+# Side panel only
+npm run build:ui --prefix build
+
 # Release checks
 node --test tests/*.test.mjs
+npm run build:ui --prefix build && git diff --exit-code extension/ui   # the committed bundle matches its source
 node --check extension/background.js
 node --check extension/filters.js
 node --check extension/content.js
 node --check extension/fitcard.js
-node --check extension/sidepanel.js
 node --check companion/bin/fitorskip.mjs
 node --check companion/src/server.mjs
 git diff --check

@@ -72,6 +72,10 @@ function fitToSchema(schema, value) {
   return value;
 }
 
+// Quote length limits, matching fitSchema (postingQuote/resumeQuote 220, postingConcern.postingQuote 180).
+const QUOTE_MAX = 220;
+const CONCERN_QUOTE_MAX = 180;
+
 // Makes a model answer safe to show instead of discarding it over one bad field. Returns { fit, repairs };
 // fit is null only when there is no usable decision, headline and reason, or the shape is wrong.
 export function repairFit(answer, schema, postingText, profileText) {
@@ -80,23 +84,26 @@ export function repairFit(answer, schema, postingText, profileText) {
     return { fit: null, repairs: ['no usable decision, headline or reason'] };
   }
   const repairs = [];
-  const fit = fitToSchema(schema, structuredClone(answer));
-  const items = [...(Array.isArray(fit.matches) ? fit.matches : []), ...(Array.isArray(fit.gaps) ? fit.gaps : [])];
-  for (const item of items) {
-    if (item.postingQuote && !quoteFound(item.postingQuote, postingText)) {
-      repairs.push(`posting quote not found: "${item.postingQuote.slice(0, 40)}"`);
-      item.postingQuote = null;
-    }
-    if (item.resumeQuote && !quoteFound(item.resumeQuote, profileText)) {
-      repairs.push(`résumé quote not found: "${item.resumeQuote.slice(0, 40)}"`);
-      item.resumeQuote = null;
-    }
+  const draft = structuredClone(answer);
+  // Quotes are checked before anything is shortened: a quote cut with "…" would never match, and a quote that is
+  // too long is dropped rather than cut, so a quote shown is always the exact text.
+  const checkQuote = (quote, sourceText, maxLength, label) => {
+    if (!quote) return quote;
+    if (String(quote).length > maxLength) { repairs.push(`${label} quote too long: dropped`); return null; }
+    if (!quoteFound(quote, sourceText)) { repairs.push(`${label} quote not found: "${String(quote).slice(0, 40)}"`); return null; }
+    return quote;
+  };
+  const items = [...(Array.isArray(draft.matches) ? draft.matches : []), ...(Array.isArray(draft.gaps) ? draft.gaps : [])];
+  for (const item of items.filter((candidate) => candidate && typeof candidate === 'object')) {
+    item.postingQuote = checkQuote(item.postingQuote, postingText, QUOTE_MAX, 'posting');
+    item.resumeQuote = checkQuote(item.resumeQuote, profileText, QUOTE_MAX, 'résumé');
   }
   // A scam-style warning must point at real posting text.
-  if (fit.postingConcern && !(fit.postingConcern.postingQuote && quoteFound(fit.postingConcern.postingQuote, postingText))) {
+  if (draft.postingConcern && !checkQuote(draft.postingConcern.postingQuote, postingText, CONCERN_QUOTE_MAX, 'concern')) {
     repairs.push('posting concern without a real quote: dropped');
-    fit.postingConcern = null;
+    draft.postingConcern = null;
   }
+  const fit = fitToSchema(schema, draft);
   const gaps = Array.isArray(fit.gaps) ? fit.gaps : [];
   // The headline and reason explain the decision, so keep the decision and soften a contradicting gap.
   for (const gap of gaps) {

@@ -70,8 +70,11 @@ async function checkJob(job, { force, cacheOnly }) {
   if (description.length < 200) throw new ProviderError('job_short', 'Paste the main responsibilities and requirements so there is enough to check.');
   if (description.length > 30000) throw new ProviderError('job_long', 'This posting is too long. Keep the responsibilities, requirements, pay and work details.');
 
+  // The top card's stable facts are in the key (a check made before they loaded isn't reused); posted-ago and
+  // applicant counts are not, since they change by the hour.
+  const { location, workplaceType, salary, employmentType } = job.topCard || {};
   const cacheKey = 'fit:' + await sha256(JSON.stringify([PROMPT_VERSION, connectionLabel(settings.connection), profile.revision,
-    job.id, job.title, job.company, description, job.aboutCompany]));
+    job.id, job.title, job.company, description, job.aboutCompany, location, workplaceType, salary, employmentType]));
   if (!force) {
     const cached = (await chrome.storage.local.get(cacheKey))[cacheKey];
     if (cached && Date.now() - cached.checkedAt < CACHE_DAYS * 86_400_000) return { ...cached, cached: true };
@@ -97,6 +100,18 @@ async function runCheck(settings, profile, job, description, cacheKey) {
   return entry;
 }
 
+async function editHiddenCompanies(company, hide) {
+  const name = String(company || '').trim();
+  if (!name) throw new ProviderError('no_company', 'This job has no company name to hide.');
+  const settings = await loadFosSettings();
+  const current = (Array.isArray(settings.hideCompanies) ? settings.hideCompanies : String(settings.hideCompanies || '').split(/[,;\n]/))
+    .map((item) => String(item).trim()).filter(Boolean);
+  const listed = current.some((item) => item.toLowerCase() === name.toLowerCase());
+  if (hide === listed) return { changed: false };
+  await saveFosSettings({ hideCompanies: hide ? [...current, name] : current.filter((item) => item.toLowerCase() !== name.toLowerCase()) });
+  return { changed: true };
+}
+
 async function pruneCache() {
   const everything = await chrome.storage.local.get(null);
   const stale = Object.entries(everything).filter(([key, value]) => key.startsWith('fit:') && Date.now() - (value?.checkedAt || 0) > CACHE_DAYS * 86_400_000).map(([key]) => key);
@@ -106,6 +121,10 @@ async function pruneCache() {
 const handlers = {
   check: (message) => checkJob(message.job, { force: message.force }),
   getCachedFit: (message) => checkJob(message.job, { cacheOnly: true }),
+  // "Hide company" on the page. The page script can't write storage, so it asks here; the settings change then
+  // reaches every LinkedIn tab through storage.onChanged and the jobs disappear.
+  hideCompany: (message) => editHiddenCompanies(message.company, true),
+  unhideCompany: (message) => editHiddenCompanies(message.company, false),
   health: (message) => companionHealth(message.pairingCode),
   openaiModels: (message) => listOpenAIModels(message.apiKey),
   contentSettings,

@@ -132,14 +132,16 @@
 
   const pillCss = `
     :host { all: initial; }
-    .pill { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px; border-radius: 999px; background: #12372a; color: #fff;
-      font: 600 13px system-ui, -apple-system, sans-serif; box-shadow: 0 10px 24px -10px rgba(18,55,42,.6); }
-    .badge { width: 26px; height: 26px; border-radius: 50%; background: #ff7a59; display: grid; place-items: center; }
-    .count { font: 800 14px ui-rounded, 'SF Pro Rounded', system-ui; }
-    button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 700; }
-    button:hover { background: rgba(255,255,255,.22); }
-    button:focus-visible { outline: 2px solid #ff7a59; }
-    button.next { background: #ff7a59; color: #12372a; }
+    .pill { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 999px; background: #fff; color: #111827;
+      border: 1px solid rgba(17,24,39,.08); font: 500 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; box-shadow: 0 10px 24px -10px rgba(17,24,39,.35); }
+    .badge { width: 28px; height: 28px; border-radius: 50%; background: #f1f3f5; color: #343b46; display: grid; place-items: center; }
+    .badge svg { display: block; }
+    .count { font-weight: 700; font-variant-numeric: tabular-nums; }
+    button { all: unset; cursor: pointer; height: 28px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 999px; background: #f1f3f5; color: #111827; font-weight: 600; font-size: 13px; }
+    button:hover { background: #e6e8ec; }
+    button:focus-visible { outline: 2px solid #1971c2; outline-offset: 2px; }
+    button.next { background: #1f2430; color: #fff; }
+    button.next:hover { background: #353c48; }
     .short { display: none; }
     @media (max-width: 719px) { .long { display: none; } .short { display: inline; } }`;
 
@@ -149,7 +151,7 @@
       : `Hid <span class="count">${hiddenCount}</span> job${hiddenCount === 1 ? '' : 's'}${onlySeen ? " you've seen" : ''}`;
     // Narrow windows: short label, so the pill and the "Fit or skip?" button fit on one row.
     const label = `<span class="long">${long}</span><span class="short"><span class="count">${hiddenCount}</span> hidden</span>`;
-    return `<style>${pillCss}</style><div class="pill" role="status"><span class="badge" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#12372a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20 20 4"/></svg></span><span>${label}</span>
+    return `<style>${pillCss}</style><div class="pill" role="status"><span class="badge" aria-hidden="true">${fosIcon('eyeOff', 16, 2)}</span><span>${label}</span>
       ${hiddenCount ? `<button data-action="peek">${showHidden ? 'Hide again' : 'Peek'}</button>` : ''}
       ${allSeen && hasNext ? '<button class="next" data-action="next">Next page</button>' : ''}</div>`;
   }
@@ -205,20 +207,24 @@
 
   // The open job's top card: "Bengaluru, Karnataka, India · 1 week ago · 100 applicants", then chips such as
   // "4M INR/yr - 6M INR/yr", "On-site" and "Full-time". Pay and work mode usually appear only here.
+  // Only the block holding the job's Apply/Save buttons counts, so a description line like "Experience · 3-5 years"
+  // is never read as the top card. Stops at the first match (the top card sits above the description).
   function topCard() {
-    const line = [...document.querySelectorAll('p')].find((element) => element.textContent.length < 300
-      && !element.closest('[componentkey^="job-card-component-ref-"]')
-      && / · .*\b(?:ago|minutes?|hours?|days?|weeks?|months?|years?)\b/.test(element.textContent));
-    if (!line) return null;
-    const [location = null, postedAgo = null, applicants = null] = line.textContent.split('·').map((part) => part.trim()).filter(Boolean);
-    const chips = [...(line.parentElement?.parentElement?.querySelectorAll('span') || [])]
-      .filter((span) => !span.children.length).map((span) => span.textContent.trim());
-    return {
-      location, postedAgo, applicants,
-      workplaceType: chips.find((chip) => /^(?:On-site|Hybrid|Remote)$/.test(chip)) || null,
-      employmentType: chips.find((chip) => /^(?:Full-time|Part-time|Contract|Temporary|Internship|Volunteer)$/.test(chip)) || null,
-      salary: chips.find((chip) => /\/(?:yr|mo|hr|wk|day)\b/.test(chip)) || null,
-    };
+    for (const line of document.querySelectorAll('p')) {
+      if (line.textContent.length >= 300 || line.closest('[componentkey^="job-card-component-ref-"]')) continue;
+      if (!/ · .*\b(?:ago|minutes?|hours?|days?|weeks?|months?|years?)\b/.test(line.textContent)) continue;
+      const chips = [...(line.parentElement?.parentElement?.querySelectorAll('span') || [])]
+        .filter((span) => !span.children.length).map((span) => span.textContent.trim());
+      if (!chips.some((chip) => /^(?:Apply|Easy Apply|Save|Saved)$/.test(chip))) continue;
+      const [location = null, postedAgo = null, applicants = null] = line.textContent.split('·').map((part) => part.trim()).filter(Boolean);
+      return {
+        location, postedAgo, applicants,
+        workplaceType: chips.find((chip) => /^(?:On-site|Hybrid|Remote)$/.test(chip)) || null,
+        employmentType: chips.find((chip) => /^(?:Full-time|Part-time|Contract|Temporary|Internship|Volunteer)$/.test(chip)) || null,
+        salary: chips.find((chip) => /\/(?:yr|mo|hr|wk|day)\b/.test(chip)) || null,
+      };
+    }
+    return null;
   }
 
   let lastPane = null;
