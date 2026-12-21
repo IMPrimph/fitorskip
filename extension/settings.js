@@ -4,6 +4,11 @@ globalThis.FOS_DEFAULT_SETTINGS = {
   hideViewed: true,
   hideApplied: true,
   hidePromoted: false,
+  // More filters (empty = off): lists of cities, company names and title words.
+  onlyLocations: [],
+  keepRemote: true,
+  hideCompanies: [],
+  hideTitles: [],
   // AI connection
   connection: {
     mode: 'none', // 'anthropic' | 'openai' | 'local' | 'none'
@@ -32,18 +37,19 @@ globalThis.saveFosSettings = async function saveFosSettings(changes) {
 globalThis.FOS_COPY = {
   decisions: {
     apply: { word: 'Worth applying', icon: '✓' },
-    check_first: { word: 'One thing to verify', icon: '?' },
+    long_shot: { word: 'Long shot', icon: '↗' },
     skip: { word: 'Skip', icon: '✕' },
   },
-  nextStepTitles: {
-    lead_with: 'What to highlight', ask_recruiter: 'Ask the recruiter', verify_detail: 'What to verify',
-    edit_profile: 'Add this to your résumé or preferences', move_on: 'What to look for next',
+  severityLabels: {
+    dealbreaker: 'Deal-breaker', missing_must_have: 'Required, not shown', stretch: 'Stretch', nice_to_have: 'Nice to have',
   },
-  statusLabels: {
-    supported: 'Matches', transferable: 'Related experience', unverified: 'Unclear',
-    material_uncertainty: 'Could change the verdict', confirmed_blocker: 'Deal-breaker',
-    required_experience_not_shown: 'Required experience not shown',
-  },
+  workModes: { onsite: 'On-site', hybrid: 'Hybrid', remote: 'Remote' },
+};
+
+// "Bengaluru · On-site · ₹40–60L · 5+ years": the facts a person checks first, in one line.
+globalThis.fosFactsLine = function fosFactsLine(facts) {
+  if (!facts) return '';
+  return [facts.location, FOS_COPY.workModes[facts.workMode], facts.pay, facts.experienceAsked].filter(Boolean).join(' · ');
 };
 
 globalThis.fosErrorCopy = function fosErrorCopy(code, message) {

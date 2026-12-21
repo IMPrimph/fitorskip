@@ -3,8 +3,8 @@
 (() => {
   document.getElementById('fos-fit-host')?.remove(); // left behind by a copy from before an extension update
   const page = window.__fosPage;
-  const colors = { apply: '#17623e', check_first: '#775000', skip: '#9a351f' };
-  const backgrounds = { apply: '#e8f5ee', check_first: '#fff4dc', skip: '#fdece7' };
+  const colors = { apply: '#17623e', long_shot: '#775000', skip: '#9a351f' };
+  const backgrounds = { apply: '#e8f5ee', long_shot: '#fff4dc', skip: '#fdece7' };
 
   let jobId = null;
   let job = null;
@@ -58,15 +58,19 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
     .error { background: #fdece7; color: #b93a1f; border-radius: 10px; padding: 10px 12px; font-weight: 600; }
-    .error div { font-weight: 400; color: #1c2b25; margin-top: 2px; }`;
+    .error div { font-weight: 400; color: #1c2b25; margin-top: 2px; }
+    .facts { margin: 10px 2px 0; font-size: 13px; font-weight: 600; color: #5d6b65; }
+    .unclear { margin-top: 12px; padding: 8px 10px; border-radius: 10px; background: #f3f6f4; font-size: 13px; }`;
 
+  // One comparison: the strongest match for "apply", otherwise the most important gap.
   function comparisonHtml(fit) {
-    const item = (fit.decision === 'apply' ? fit.supportingItems : fit.itemsToReview)[0];
+    const item = fit.decision === 'apply' ? fit.matches[0] || fit.gaps[0] : fit.gaps[0] || fit.matches[0];
     if (!item) return '';
-    const posting = item.postingExcerpt ? `“${escapeHtml(item.postingExcerpt)}”` : `${escapeHtml(item.topic)} isn’t clear in the posting.`;
+    const asks = item.postingQuote ? `“${escapeHtml(item.postingQuote)}”` : escapeHtml(item.requirement);
+    const yours = item.evidence ?? item.detail;
     return `<dl class="comparison">
-      <div><dt>What the job asks for</dt><dd>${posting}</dd></div>
-      ${item.profileEvidence ? `<div><dt>Your profile</dt><dd>${escapeHtml(item.profileEvidence)}</dd></div>` : ''}
+      <div><dt>What the job asks for</dt><dd>${asks}</dd></div>
+      ${yours ? `<div><dt>Your profile</dt><dd>${escapeHtml(yours)}</dd></div>` : ''}
     </dl>`;
   }
 
@@ -83,10 +87,13 @@
     }
     const fit = entry.fit;
     const decision = FOS_COPY.decisions[fit.decision];
+    const facts = fosFactsLine(fit.facts);
     return `<section class="verdict" style="background:${backgrounds[fit.decision]}">
         <h2 class="word" style="color:${colors[fit.decision]}"><span aria-hidden="true">${decision.icon}</span>${decision.word}</h2>
-        <p>${escapeHtml(fit.reason)}</p></section>
+        <p>${escapeHtml(fit.headline)}</p></section>
+      ${facts ? `<p class="facts">${escapeHtml(facts)}</p>` : ''}
       ${comparisonHtml(fit)}
+      ${fit.unclear ? `<div class="unclear">${escapeHtml(fit.unclear)}</div>` : ''}
       ${fit.postingConcern ? `<div class="concern"><b>Verify this first.</b> ${escapeHtml(fit.postingConcern.note)} ${escapeHtml(fit.postingConcern.verify)}</div>` : ''}
       <div class="foot"><button class="ghost" data-action="full">Full view</button><button class="ghost" data-action="recheck">Check again</button></div>`;
   }

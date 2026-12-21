@@ -22,6 +22,8 @@ const state = {
   prefsDraft: { where: '', minimumPay: '', dealBreakers: '' },
   prefsOpen: false,
   prefsSaved: false,
+  filtersOpen: null, // null = open only when a filter is set
+
   pasteMode: false,
   pastedJob: { title: '', company: '', description: '' },
   checking: false,
@@ -100,7 +102,9 @@ async function useResumeText(text, fileName) {
 
 function render() {
   const screens = { home: renderHome, result: renderResult, settings: renderSettings };
+  chipBoxes.forEach((box) => box.destroy());
   view.innerHTML = screens[state.screen]();
+  initChipFields();
 }
 
 function go(screen) {
@@ -118,13 +122,15 @@ function renderHiding() {
   const { tab, settings } = state;
   const switches = [['hideViewed', 'Viewed'], ['hideApplied', 'Applied'], ['hidePromoted', 'Promoted']]
     .map(([key, label]) => `<label class="chip-check"><input type="checkbox" data-hide="${key}" ${settings[key] ? 'checked' : ''}>${label}</label>`).join('');
-  const anyOn = settings.hideViewed || settings.hideApplied || settings.hidePromoted;
+  const anyOn = settings.hideViewed || settings.hideApplied || settings.hidePromoted || [settings.onlyLocations, settings.hideCompanies, settings.hideTitles].some((value) => listValue(value).length);
   let status;
   if (tab.isLinkedIn && tab.onJobs && tab.stats) {
-    const { hidden, viewed, applied, promoted } = tab.stats;
-    const parts = [[viewed, 'viewed'], [applied, 'applied'], [promoted, 'promoted']].filter(([count]) => count).map(([count, label]) => `${count} ${label}`);
+    const { hidden, viewed = 0, applied = 0, promoted, location, company, title } = tab.stats;
+    const parts = [[viewed, 'viewed'], [applied, 'applied'], [promoted, 'promoted'], [location, 'in other locations'], [company, 'from hidden companies'], [title, 'with hidden title words']]
+      .filter(([count]) => count).map(([count, label]) => `${count} ${label}`);
+    const seenOnly = hidden === viewed + applied;
     status = hidden
-      ? `<div class="hide-count"><span class="number">${hidden}</span><span>${promoted ? `job${hidden === 1 ? '' : 's'} hidden on this page` : `job${hidden === 1 ? '' : 's'} you've seen, hidden on this page`}</span></div><p class="muted small">${parts.join(' · ')}. Use <b>Peek</b> on the page to see them.</p>`
+      ? `<div class="hide-count"><span class="number">${hidden}</span><span>job${hidden === 1 ? '' : 's'}${seenOnly ? " you've seen," : ''} hidden on this page</span></div><p class="muted small">${parts.join(' · ')}. Use <b>Peek</b> on the page to see them.</p>`
       : `<p class="hide-lead">${anyOn ? 'Nothing to hide on this page yet. Every job here is new to you.' : 'Hiding is off. Pick what to hide below.'}</p>`;
   } else {
     status = `<p class="hide-lead">LinkedIn keeps showing jobs you've already opened or applied to. FitOrSkip hides them so you only scroll through new ones.</p>
@@ -134,7 +140,62 @@ function renderHiding() {
     <h2 id="hide-title"><span class="hide-icon">${eyeSlash}</span>Only new jobs on LinkedIn</h2>
     ${status}
     <div class="switch-row"><span class="field-label">Hide jobs marked</span><div class="checks">${switches}</div></div>
+    ${renderFilters()}
   </section>`;
+}
+
+// Filter lists are saved as arrays; older builds saved comma-separated text.
+function listValue(value) {
+  return (Array.isArray(value) ? value : String(value ?? '').split(/[,;\n]/)).map((item) => String(item).trim()).filter(Boolean);
+}
+
+function renderFilters() {
+  const { settings } = state;
+  const options = state.tab.pageOptions || {};
+  const active = [settings.onlyLocations, settings.hideCompanies, settings.hideTitles].filter((value) => listValue(value).length).length;
+  return `<details class="more-filters" ${state.filtersOpen ?? active > 0 ? 'open' : ''} data-filters>
+    <summary>More filters${active ? ` <span class="filter-count">${active} on</span>` : ''}</summary>
+    ${chipField('onlyLocations', 'Only show jobs in', 'Type a city, press Enter', options.locations, 'Matches other spellings (Bangalore) and nearby areas (Greater Chennai Area). Jobs that name only a state or country still show.')}
+    <label class="chip-check"><input type="checkbox" data-hide="keepRemote" ${settings.keepRemote ? 'checked' : ''}>Keep remote jobs</label>
+    ${chipField('hideCompanies', 'Hide companies', 'Type a company, press Enter', options.companies, '')}
+    ${chipField('hideTitles', 'Hide titles with', 'Type a word, press Enter', [], 'Whole words, so "Java" doesn\'t hide JavaScript jobs.')}
+  </details>`;
+}
+
+// A filter list as a multi-select (made into a Tom Select box after each render): chosen entries are selected
+// options, and the jobs on the open page add suggestions.
+function chipField(key, label, placeholder, suggestions = [], hint) {
+  const values = listValue(state.settings[key]);
+  const extra = suggestions.filter((option) => !values.some((value) => value.toLowerCase() === option.toLowerCase()));
+  const options = [...values.map((value) => [value, true]), ...extra.map((option) => [option, false])]
+    .map(([value, selected]) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(value)}</option>`).join('');
+  return `<div class="chip-field"><label class="field-label" for="${key}-select">${label}</label>
+    <select id="${key}-select" multiple data-chip-input="${key}" data-placeholder="${escapeHtml(values.length ? 'Add another' : placeholder)}">${options}</select>
+    ${hint ? `<small class="hint">${hint}</small>` : ''}</div>`;
+}
+
+let chipBoxes = [];
+function initChipFields() {
+  chipBoxes = [...view.querySelectorAll('select[data-chip-input]')].map((select) => new TomSelect(select, {
+    create: true, // typed text becomes an entry
+    createOnBlur: true, // and isn't lost when focus moves away
+    persist: false,
+    splitOn: /\s*[,;]\s*/, // pasting "Pune, Noida" adds two
+    plugins: { remove_button: { title: 'Remove' } },
+    placeholder: select.dataset.placeholder,
+    hidePlaceholder: false,
+    maxOptions: 50,
+    render: {
+      option_create: (data, escape) => `<div class="create">Add <strong>${escape(data.input)}</strong></div>`,
+      no_results: null,
+    },
+    onChange: (values) => saveFilterList(select.dataset.chipInput, listValue(values)),
+  }));
+}
+
+async function saveFilterList(key, values) {
+  state.settings = await saveFosSettings({ [key]: values });
+  setTimeout(refreshTab, 300);
 }
 
 
@@ -168,7 +229,7 @@ function renderCheck() {
     return `${errorBlock}<div class="job-card"><div class="body"><div class="muted small">Open in this tab</div>
         <div class="title">${escapeHtml(tab.job?.title || 'LinkedIn job')}</div><div class="company">${escapeHtml(tab.job?.company || '')}</div></div></div>
       ${tab.jobStatus === 'loading' ? '<p class="muted small">Waiting for the job description to load…</p>' : ''}
-      ${state.tabEntry ? `<div class="verdict ${state.tabEntry.fit.decision} compact"><div class="verdict-word"><span aria-hidden="true">${FOS_COPY.decisions[state.tabEntry.fit.decision].icon}</span>${FOS_COPY.decisions[state.tabEntry.fit.decision].word}</div><p>${escapeHtml(state.tabEntry.fit.reason)}</p></div>
+      ${state.tabEntry ? `<div class="verdict ${state.tabEntry.fit.decision} compact"><div class="verdict-word"><span aria-hidden="true">${FOS_COPY.decisions[state.tabEntry.fit.decision].icon}</span>${FOS_COPY.decisions[state.tabEntry.fit.decision].word}</div><p>${escapeHtml(state.tabEntry.fit.headline)}</p></div>
         <button class="button full" data-action="show-tab-result">See full result</button>`
       : `<button class="button full" data-action="check-tab" ${tab.jobStatus === 'ready' ? '' : 'disabled'}>Check this job</button>`}
       <p class="small" style="margin:10px 0 0"><button class="link" data-action="paste-mode">Paste a different job</button></p>`;
@@ -204,11 +265,14 @@ function renderHome() {
     ${state.profile?.resumeText ? renderPreferences() : ''}`;
 }
 
+// A gap (it has a severity) or a match, with the posting's words next to the résumé's.
 function evidenceHtml(item) {
-  return `<div class="evidence"><div class="topic">${escapeHtml(item.topic)}<span class="status ${item.status}">${FOS_COPY.statusLabels[item.status]}</span></div>
-    ${item.postingExcerpt ? `<div class="quote"><b>The posting:</b> "${escapeHtml(item.postingExcerpt)}"</div>` : '<div class="quote"><b>The posting</b> leaves this unclear.</div>'}
-    ${item.profileEvidence ? `<div class="quote"><b>Your profile:</b> ${escapeHtml(item.profileEvidence)}
-      ${item.profileExcerpt ? `<div class="profile-excerpt">“${escapeHtml(item.profileExcerpt)}”</div>` : ''}</div>` : ''}</div>`;
+  const [statusClass, statusLabel] = item.severity ? [item.severity, FOS_COPY.severityLabels[item.severity]] : ['match', 'Matches'];
+  const yours = item.evidence ?? item.detail;
+  return `<div class="evidence"><div class="topic">${escapeHtml(item.requirement)}<span class="status ${statusClass}">${statusLabel}</span></div>
+    ${item.postingQuote ? `<div class="quote"><b>The posting:</b> "${escapeHtml(item.postingQuote)}"</div>` : ''}
+    ${yours ? `<div class="quote"><b>Your profile:</b> ${escapeHtml(yours)}
+      ${item.resumeQuote ? `<div class="profile-excerpt">“${escapeHtml(item.resumeQuote)}”</div>` : ''}</div>` : ''}</div>`;
 }
 
 function nudge() {
@@ -222,22 +286,23 @@ function renderResult() {
   const { entry, job } = state.result;
   const fit = entry.fit;
   const decision = FOS_COPY.decisions[fit.decision];
-  const evidence = fit.decision === 'apply' ? [...fit.supportingItems, ...fit.itemsToReview] : [...fit.itemsToReview, ...fit.supportingItems];
+  const evidence = fit.decision === 'apply' ? [...fit.matches, ...fit.gaps] : [...fit.gaps, ...fit.matches];
+  const facts = [['Location', fit.facts.location], ['Work mode', FOS_COPY.workModes[fit.facts.workMode]], ['Pay', fit.facts.pay],
+    ['Experience asked', fit.facts.experienceAsked], ['Level', fit.facts.level], ['Employment', fit.facts.employmentType], ['Hours', fit.facts.hours]]
+    .filter(([, value]) => value);
   const hint = nudge();
   return `<button class="link back" data-action="back-home">← Back</button>
     <div class="result-job">${escapeHtml(job.title || 'Pasted job posting')}${job.company ? ` · ${escapeHtml(job.company)}` : ''}</div>
     <section class="verdict ${fit.decision}" aria-label="Recommendation">
       <h1 class="verdict-word"><span aria-hidden="true">${decision.icon}</span>${decision.word}</h1>
-      <p>${escapeHtml(fit.reason)}</p>
-      ${fit.evidenceCoverage === 'limited' ? '<div class="limited">Evidence is limited</div>' : ''}
+      <p class="headline">${escapeHtml(fit.headline)}</p>
+      <p class="reason">${escapeHtml(fit.reason)}</p>
     </section>
+    ${facts.length ? `<dl class="facts">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
+    ${fit.unclear ? `<p class="notice unclear">${escapeHtml(fit.unclear)}</p>` : ''}
     ${fit.postingConcern ? `<div class="concern"><b>Verify this first.</b> ${escapeHtml(fit.postingConcern.note)}<div style="margin-top:4px">${escapeHtml(fit.postingConcern.verify)}</div></div>` : ''}
-    ${evidence.length || fit.unanswered.length ? `<section class="why" aria-label="How the job compares to your profile">
-      ${evidence.map(evidenceHtml).join('')}
-      ${fit.unanswered.length ? `<div class="evidence"><div class="topic">Still to confirm</div><ul class="small" style="margin:4px 0 0;padding-left:18px">${fit.unanswered.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>` : ''}
-    </section>` : ''}
-    <section class="next-step"><h3>${FOS_COPY.nextStepTitles[fit.nextStep.kind]}</h3><p>${escapeHtml(fit.nextStep.text)}</p>
-      ${fit.nextStep.kind === 'ask_recruiter' ? '<button class="button secondary" data-action="copy-question">Copy question</button>' : ''}</section>
+    ${evidence.length ? `<section class="why" aria-label="How the job compares to your profile">${evidence.map(evidenceHtml).join('')}</section>` : ''}
+    ${fit.nextStep ? `<section class="next-step"><h3>Next step</h3><p>${escapeHtml(fit.nextStep)}</p></section>` : ''}
     ${hint ? `<div class="notice" style="margin-top:12px">${hint} <button class="link" data-action="open-prefs">Add it</button></div>` : ''}
     <div class="result-foot"><span>${entry.cached ? 'Saved check' : 'Checked'} · ${new Date(entry.checkedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span><button class="link" data-action="recheck">Check again</button></div>`;
 }
@@ -312,7 +377,7 @@ async function refreshTab() {
   if (tab?.url?.startsWith('https://www.linkedin.com/')) {
     let reply = null;
     try { reply = await chrome.tabs.sendMessage(tab.id, { type: 'fos:status' }); } catch { /* script not ready yet */ }
-    next = { isLinkedIn: true, onJobs: reply?.onJobs ?? false, stats: reply?.stats || null, job: reply?.job || null, jobStatus: reply?.jobStatus || 'none' };
+    next = { isLinkedIn: true, onJobs: reply?.onJobs ?? false, stats: reply?.stats || null, job: reply?.job || null, jobStatus: reply?.jobStatus || 'none', pageOptions: reply?.pageOptions || null };
   }
   if (refreshId !== tabRefresh) return;
   const changed = JSON.stringify(next) !== JSON.stringify(state.tab);
@@ -390,7 +455,6 @@ const actions = {
   'paste-mode': () => { state.pasteMode = true; render(); },
   'tab-mode': () => { state.pasteMode = false; render(); },
   recheck: () => runCheck(state.result.job, true),
-  'copy-question': async (button) => { await navigator.clipboard.writeText(state.result.entry.fit.nextStep.text); button.textContent = 'Question copied'; },
   'copy-command': async (button) => {
     const code = button.previousElementSibling;
     const status = view.querySelector('[data-copy-status]');
@@ -493,7 +557,10 @@ view.addEventListener('input', (inputEvent) => {
   if (pasteButton) pasteButton.disabled = state.pastedJob.description.trim().length < 200;
 });
 
-view.addEventListener('toggle', (toggleEvent) => { if (toggleEvent.target.matches('[data-prefs]')) state.prefsOpen = toggleEvent.target.open; }, true);
+view.addEventListener('toggle', (toggleEvent) => {
+  if (toggleEvent.target.matches('[data-prefs]')) state.prefsOpen = toggleEvent.target.open;
+  if (toggleEvent.target.matches('[data-filters]')) state.filtersOpen = toggleEvent.target.open;
+}, true);
 
 view.addEventListener('change', async (changeEvent) => {
   const field = changeEvent.target;

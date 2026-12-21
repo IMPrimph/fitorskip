@@ -1,47 +1,64 @@
-// Canonical JSON schemas. Providers get a copy with unsupported keywords stripped; results are validated against these.
+// Canonical JSON schemas. Providers get a copy with unsupported keywords stripped; results are trimmed to these locally.
 
-const evidenceProperties = (statuses) => ({
-  type: 'object', additionalProperties: false,
-  required: ['topic', 'status', 'postingExcerpt', 'profileEvidence', 'profileExcerpt'],
-  properties: {
-    topic: { type: 'string', minLength: 1, maxLength: 120 },
-    status: { enum: statuses },
-    postingExcerpt: { type: ['string', 'null'], maxLength: 400 },
-    profileEvidence: { type: ['string', 'null'], maxLength: 300 },
-    profileExcerpt: { type: ['string', 'null'], minLength: 1, maxLength: 300 },
-  },
-});
+const quote = (maxLength) => ({ type: ['string', 'null'], maxLength });
+const nullableText = (maxLength) => ({ type: ['string', 'null'], maxLength });
 
 export const fitSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['decision', 'reason', 'evidenceCoverage', 'nextStep', 'supportingItems', 'itemsToReview', 'unanswered', 'postingConcern'],
+  required: ['decision', 'headline', 'reason', 'facts', 'matches', 'gaps', 'unclear', 'nextStep', 'postingConcern'],
   properties: {
-    decision: { enum: ['apply', 'check_first', 'skip'] },
-    reason: { type: 'string', minLength: 1, maxLength: 400 },
-    evidenceCoverage: { enum: ['enough', 'limited'] },
-    nextStep: {
+    decision: { enum: ['apply', 'long_shot', 'skip'] },
+    headline: { type: 'string', minLength: 1, maxLength: 90 },
+    reason: { type: 'string', minLength: 1, maxLength: 260 },
+    facts: {
       type: 'object', additionalProperties: false,
-      required: ['kind', 'text'],
+      required: ['location', 'workMode', 'hours', 'pay', 'experienceAsked', 'level', 'employmentType'],
       properties: {
-        kind: { enum: ['lead_with', 'ask_recruiter', 'verify_detail', 'edit_profile', 'move_on'] },
-        text: { type: 'string', minLength: 1, maxLength: 500 },
+        location: nullableText(80),
+        workMode: { enum: ['onsite', 'hybrid', 'remote', 'unclear'] },
+        hours: nullableText(80),
+        pay: nullableText(80),
+        experienceAsked: nullableText(60),
+        level: nullableText(30),
+        employmentType: nullableText(40),
       },
     },
-    supportingItems: { type: 'array', maxItems: 2, items: evidenceProperties(['supported', 'transferable']) },
-    itemsToReview: { type: 'array', maxItems: 2, items: evidenceProperties(['unverified', 'material_uncertainty', 'confirmed_blocker', 'required_experience_not_shown']) },
-    unanswered: { type: 'array', maxItems: 2, items: { type: 'string', minLength: 1, maxLength: 160 } },
+    matches: {
+      type: 'array', maxItems: 3,
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['requirement', 'evidence', 'postingQuote', 'resumeQuote'],
+        properties: { requirement: { type: 'string', maxLength: 80 }, evidence: { type: 'string', maxLength: 160 }, postingQuote: quote(220), resumeQuote: quote(220) },
+      },
+    },
+    gaps: {
+      type: 'array', maxItems: 3,
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['requirement', 'severity', 'detail', 'postingQuote', 'resumeQuote'],
+        properties: {
+          requirement: { type: 'string', maxLength: 80 },
+          severity: { enum: ['dealbreaker', 'missing_must_have', 'stretch', 'nice_to_have'] },
+          detail: { type: 'string', maxLength: 160 },
+          postingQuote: quote(220),
+          resumeQuote: quote(220),
+        },
+      },
+    },
+    unclear: nullableText(160),
+    nextStep: { type: 'string', maxLength: 220 },
     postingConcern: {
       anyOf: [
         { type: 'null' },
         {
           type: 'object', additionalProperties: false,
-          required: ['kind', 'note', 'postingExcerpt', 'verify'],
+          required: ['kind', 'note', 'postingQuote', 'verify'],
           properties: {
             kind: { enum: ['upfront_payment', 'early_sensitive_data', 'conflicting_terms'] },
-            note: { type: 'string', minLength: 1, maxLength: 120 },
-            postingExcerpt: { type: 'string', minLength: 1, maxLength: 180 },
-            verify: { type: 'string', minLength: 1, maxLength: 160 },
+            note: { type: 'string', maxLength: 120 },
+            postingQuote: quote(180),
+            verify: { type: 'string', maxLength: 160 },
           },
         },
       ],

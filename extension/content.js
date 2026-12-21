@@ -85,36 +85,40 @@
     return states;
   }
 
-  function shouldHide(states) {
-    return (settings.hideViewed && states.has('viewed'))
-      || (settings.hideApplied && states.has('applied'))
-      || (settings.hidePromoted && states.has('promoted'));
+  // Why a job is hidden, or null. The order puts the reason the user is most likely to recognise first,
+  // so each hidden job is counted once.
+  function hideReason(states, fields) {
+    if (settings.hideApplied && states.has('applied')) return 'applied';
+    if (settings.hideViewed && states.has('viewed')) return 'viewed';
+    if (fields.company && fosFilters.containsWords(fields.company, fosFilters.parseList(settings.hideCompanies))) return 'company';
+    if (fields.title && fosFilters.containsWords(fields.title, fosFilters.parseList(settings.hideTitles))) return 'title';
+    if (!fosFilters.locationAllowed(fields.location, settings)) return 'location';
+    if (settings.hidePromoted && states.has('promoted')) return 'promoted';
+    return null;
   }
 
-  let stats = { hidden: 0, viewed: 0, applied: 0, promoted: 0, visible: 0 };
+  let stats = { hidden: 0, viewed: 0, applied: 0, promoted: 0, location: 0, company: 0, title: 0, visible: 0 };
   function applyHiding() {
-    const next = { hidden: 0, viewed: 0, applied: 0, promoted: 0, visible: 0 };
+    const next = { hidden: 0, viewed: 0, applied: 0, promoted: 0, location: 0, company: 0, title: 0, visible: 0 };
     const currentRows = new Set();
     const jobs = new Map();
     for (const { jobId, row } of findJobCards()) {
-      if (!jobs.has(jobId)) jobs.set(jobId, { rows: [], states: new Set() });
+      if (!jobs.has(jobId)) jobs.set(jobId, { rows: [], states: new Set(), fields: {} });
       const job = jobs.get(jobId);
       job.rows.push(row);
       for (const state of cardStates(row)) job.states.add(state);
+      if (!job.fields.title) job.fields = fosFilters.cardFields(row);
     }
-    for (const { rows, states } of jobs.values()) {
-      const hide = shouldHide(states);
+    for (const { rows, states, fields } of jobs.values()) {
+      const reason = hideReason(states, fields);
       for (const row of rows) {
-        row.classList.toggle('fos-hidden', hide && !showHidden);
-        row.classList.toggle('fos-dimmed', hide && showHidden);
-        if (hide) currentRows.add(row);
+        row.classList.toggle('fos-hidden', Boolean(reason) && !showHidden);
+        row.classList.toggle('fos-dimmed', Boolean(reason) && showHidden);
+        if (reason) currentRows.add(row);
       }
-      if (!hide) { next.visible++; continue; }
+      if (!reason) { next.visible++; continue; }
       next.hidden++;
-      // Count each hidden job once, under the reason the user is most likely to recognise.
-      if (settings.hideApplied && states.has('applied')) next.applied++;
-      else if (settings.hideViewed && states.has('viewed')) next.viewed++;
-      else next.promoted++;
+      next[reason]++;
     }
     for (const row of markedRows) {
       if (!currentRows.has(row)) row.classList.remove('fos-hidden', 'fos-dimmed');
@@ -139,10 +143,10 @@
     .short { display: none; }
     @media (max-width: 719px) { .long { display: none; } .short { display: inline; } }`;
 
-  function pillHtml({ hiddenCount, visibleCount, showHidden, hasNext }) {
+  function pillHtml({ hiddenCount, visibleCount, showHidden, hasNext, onlySeen }) {
     const allSeen = visibleCount === 0 && hiddenCount > 0;
     const long = allSeen ? `All <span class="count">${hiddenCount}</span> here are hidden`
-      : `Hid <span class="count">${hiddenCount}</span> job${hiddenCount === 1 ? '' : 's'} you've ${settings.hidePromoted ? 'seen or that are promoted' : 'seen'}`;
+      : `Hid <span class="count">${hiddenCount}</span> job${hiddenCount === 1 ? '' : 's'}${onlySeen ? " you've seen" : ''}`;
     // Narrow windows: short label, so the pill and the "Fit or skip?" button fit on one row.
     const label = `<span class="long">${long}</span><span class="short"><span class="count">${hiddenCount}</span> hidden</span>`;
     return `<style>${pillCss}</style><div class="pill" role="status"><span class="badge" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#12372a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20 20 4"/></svg></span><span>${label}</span>
@@ -169,10 +173,11 @@
     pillHost.style.display = onJobs && hiddenCount > 0 ? 'block' : 'none';
     const width = window.innerWidth;
     pillHost.style.bottom = width >= 480 && width < 720 ? '72px' : '16px';
-    const signature = `${hiddenCount}|${visibleCount}|${showHidden}|${settings.hidePromoted}|${Boolean(nextPageButton())}`;
+    const onlySeen = stats.hidden === stats.viewed + stats.applied;
+    const signature = `${hiddenCount}|${visibleCount}|${showHidden}|${onlySeen}|${Boolean(nextPageButton())}`;
     if (pillHost.dataset.signature === signature) return; // avoid re-rendering on every DOM mutation
     pillHost.dataset.signature = signature;
-    pillRoot.innerHTML = pillHtml({ hiddenCount, visibleCount, showHidden, hasNext: Boolean(nextPageButton()) });
+    pillRoot.innerHTML = pillHtml({ hiddenCount, visibleCount, showHidden, hasNext: Boolean(nextPageButton()), onlySeen });
   }
 
   function nextPageButton() {
@@ -198,6 +203,24 @@
     return { section, text: (section?.innerText || '').replace(heading.textContent, '').trim() };
   }
 
+  // The open job's top card: "Bengaluru, Karnataka, India · 1 week ago · 100 applicants", then chips such as
+  // "4M INR/yr - 6M INR/yr", "On-site" and "Full-time". Pay and work mode usually appear only here.
+  function topCard() {
+    const line = [...document.querySelectorAll('p')].find((element) => element.textContent.length < 300
+      && !element.closest('[componentkey^="job-card-component-ref-"]')
+      && / · .*\b(?:ago|minutes?|hours?|days?|weeks?|months?|years?)\b/.test(element.textContent));
+    if (!line) return null;
+    const [location = null, postedAgo = null, applicants = null] = line.textContent.split('·').map((part) => part.trim()).filter(Boolean);
+    const chips = [...(line.parentElement?.parentElement?.querySelectorAll('span') || [])]
+      .filter((span) => !span.children.length).map((span) => span.textContent.trim());
+    return {
+      location, postedAgo, applicants,
+      workplaceType: chips.find((chip) => /^(?:On-site|Hybrid|Remote)$/.test(chip)) || null,
+      employmentType: chips.find((chip) => /^(?:Full-time|Part-time|Contract|Temporary|Internship|Volunteer)$/.test(chip)) || null,
+      salary: chips.find((chip) => /\/(?:yr|mo|hr|wk|day)\b/.test(chip)) || null,
+    };
+  }
+
   let lastPane = null;
   function openJob() {
     const jobId = currentJobId();
@@ -221,6 +244,7 @@
         || (titleParts.length >= 3 && (!cardTitle || titleParts[0] === cardTitle) ? titleParts[1] : (cardLines[2] || '')),
       description,
       aboutCompany: description ? (sectionForHeading(/^About the company$/i)?.text || '').slice(0, 3000) : '',
+      topCard: description ? topCard() : null,
     };
   }
 
@@ -266,13 +290,23 @@
   // fitcard.js (the floating "Fit or skip?" button) reads the open job through this.
   window.__fosPage = { openJob, settings: () => settings };
 
+  // Locations and companies on this page, offered as suggestions in the side panel's filters.
+  function pageOptions() {
+    const fields = [...findJobCards()].map(({ row }) => fosFilters.cardFields(row));
+    const unique = (values) => [...new Set(values.filter(Boolean))].sort((first, second) => first.localeCompare(second));
+    return {
+      locations: unique(fields.map((field) => field.location?.replace(/\s*\((?:On-site|Hybrid|Remote)\)\s*$/i, ''))),
+      companies: unique(fields.map((field) => field.company)),
+    };
+  }
+
   // The side panel asks what was hidden and which job is open in this tab.
   function onMessage(message, sender, sendResponse) {
     if (sender.id !== chrome.runtime.id) return false;
     if (message?.type === 'fos:status') {
       const onJobs = onJobsPage();
       const job = onJobs ? openJob() : null;
-      sendResponse({ onJobs, stats, job, jobStatus: !job ? 'none' : job.description.length >= 200 ? 'ready' : 'loading' });
+      sendResponse({ onJobs, stats, job, jobStatus: !job ? 'none' : job.description.length >= 200 ? 'ready' : 'loading', pageOptions: onJobs ? pageOptions() : null });
     }
     if (message?.type === 'fos:settings') {
       settings = { ...FOS_DEFAULT_SETTINGS, ...message.settings };

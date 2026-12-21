@@ -1,4 +1,5 @@
-// Small JSON-schema validator (the subset our schemas use) plus the fit result's cross-field rules.
+// Small JSON-schema validator (the subset our schemas use), plus repairs that keep a usable fit result
+// instead of discarding it over one bad field.
 
 function typeOf(value) {
   if (value === null) return 'null';
@@ -40,62 +41,70 @@ export function validateSchema(schema, value, path = '$') {
   return errors;
 }
 
-// Whitespace-, case- and quote-insensitive containment, so a real excerpt survives minor formatting differences.
+// Case-, whitespace- and formatting-insensitive text, so a real quote survives LinkedIn styling:
+// Unicode bold letters (NFKC), bullets, emoji, curly quotes and odd dashes.
 function normalize(text) {
-  return String(text).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
+  return String(text).normalize('NFKC').toLowerCase()
+    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[‐‑‒–—―−]/g, '-').replace(/\s*-\s*/g, '-')
+    .replace(/[\p{Extended_Pictographic}•●▪◦‣∙·*]/gu, ' ')
+    .replace(/\s+/g, ' ').trim();
 }
 
-export function excerptIsInPosting(excerpt, postingText) {
-  const needle = normalize(excerpt);
-  return Boolean(needle) && normalize(postingText).includes(needle);
+export function quoteFound(quote, sourceText) {
+  const needle = normalize(quote);
+  return Boolean(needle) && normalize(sourceText).includes(needle);
 }
 
-const nextStepsByDecision = {
-  apply: ['lead_with'],
-  check_first: ['ask_recruiter', 'verify_detail', 'edit_profile'],
-  skip: ['move_on', 'verify_detail'],
-};
-
-// Returns a list of problems; empty means the result is safe to show.
-const blockerStatuses = ['confirmed_blocker', 'required_experience_not_shown'];
-const optionalQualification = /^(?:preferred|optional|nice[- ]to[- ]have|bonus)(?:\s+(?:skills?|qualifications?|experience))?\s*:|\b(?:is|would be)\s+(?:a plus|a bonus|optional|preferred|nice to have)\b/i;
-const requiredQualification = /\b(?:must|is required|are required|mandatory)\b/i;
-
-function explicitlyOptional(excerpt, postingText) {
-  const clauses = postingText.split(/[\n;]+|(?<=[.!?])\s+/);
-  const matches = clauses.filter((clause) => excerptIsInPosting(excerpt, clause));
-  return matches.length > 0 && matches.every((clause) => optionalQualification.test(clause.trim()) && !requiredQualification.test(clause));
+function truncate(text, maxLength) {
+  if (text.length <= maxLength) return text;
+  const cut = text.slice(0, maxLength - 1);
+  return `${cut.replace(/\s+\S*$/, '') || cut}…`;
 }
 
-export function checkFitRules(fit, postingText, profileText) {
-  const problems = [];
-  if (!nextStepsByDecision[fit.decision]?.includes(fit.nextStep.kind)) problems.push('next step does not fit the decision');
-  const blockers = fit.itemsToReview.filter((item) => blockerStatuses.includes(item.status));
-  const uncertainties = fit.itemsToReview.filter((item) => item.status === 'material_uncertainty');
-  const first = fit.itemsToReview[0];
-  if (fit.decision === 'skip') {
-    if (!blockerStatuses.includes(first?.status)) problems.push('skip without a decisive blocker');
-  } else if (blockers.length) problems.push('blocker outside a skip');
-  for (const item of blockers) {
-    if (!item.postingExcerpt || !item.profileEvidence || (item.status === 'confirmed_blocker' && !item.profileExcerpt)) {
-      problems.push('blocker without posting and profile evidence');
+// Providers ignore length limits, so cut over-long text at a word and drop extra list items instead of failing.
+function fitToSchema(schema, value) {
+  if (schema.anyOf) return value === null ? null : fitToSchema(schema.anyOf.find((option) => option.type !== 'null'), value);
+  if (typeof value === 'string' && schema.maxLength) return truncate(value, schema.maxLength);
+  if (Array.isArray(value)) return value.slice(0, schema.maxItems ?? value.length).map((item) => (schema.items ? fitToSchema(schema.items, item) : item));
+  if (value && typeof value === 'object' && schema.properties) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, schema.properties[key] ? fitToSchema(schema.properties[key], item) : item]));
+  }
+  return value;
+}
+
+// Makes a model answer safe to show instead of discarding it over one bad field. Returns { fit, repairs };
+// fit is null only when there is no usable decision, headline and reason, or the shape is wrong.
+export function repairFit(answer, schema, postingText, profileText) {
+  if (!answer || typeof answer !== 'object' || !['apply', 'long_shot', 'skip'].includes(answer.decision)
+    || !String(answer.headline || '').trim() || !String(answer.reason || '').trim()) {
+    return { fit: null, repairs: ['no usable decision, headline or reason'] };
+  }
+  const repairs = [];
+  const fit = fitToSchema(schema, structuredClone(answer));
+  const items = [...(Array.isArray(fit.matches) ? fit.matches : []), ...(Array.isArray(fit.gaps) ? fit.gaps : [])];
+  for (const item of items) {
+    if (item.postingQuote && !quoteFound(item.postingQuote, postingText)) {
+      repairs.push(`posting quote not found: "${item.postingQuote.slice(0, 40)}"`);
+      item.postingQuote = null;
     }
-    if (item.status === 'required_experience_not_shown' && item.postingExcerpt && explicitlyOptional(item.postingExcerpt, postingText)) {
-      problems.push('an optional qualification cannot be required experience');
+    if (item.resumeQuote && !quoteFound(item.resumeQuote, profileText)) {
+      repairs.push(`résumé quote not found: "${item.resumeQuote.slice(0, 40)}"`);
+      item.resumeQuote = null;
     }
   }
-  if (fit.decision === 'check_first') {
-    if (first?.status !== 'material_uncertainty' || uncertainties.length !== 1) problems.push('check first without one decision-changing question');
-  } else if (uncertainties.length) problems.push('unresolved decision-changing question outside check first');
-  if (fit.decision === 'apply' && !fit.supportingItems.length) problems.push('apply without supporting evidence');
-  for (const item of fit.supportingItems) {
-    if (!item.postingExcerpt || !item.profileEvidence || !item.profileExcerpt) problems.push(`supporting item "${item.topic}" lacks evidence`);
+  // A scam-style warning must point at real posting text.
+  if (fit.postingConcern && !(fit.postingConcern.postingQuote && quoteFound(fit.postingConcern.postingQuote, postingText))) {
+    repairs.push('posting concern without a real quote: dropped');
+    fit.postingConcern = null;
   }
-  const excerpts = [...fit.supportingItems, ...fit.itemsToReview].map((item) => item.postingExcerpt).filter(Boolean);
-  if (fit.postingConcern) excerpts.push(fit.postingConcern.postingExcerpt);
-  for (const excerpt of excerpts) if (!excerptIsInPosting(excerpt, postingText)) problems.push(`quote not found in posting: "${excerpt.slice(0, 40)}"`);
-  for (const { profileExcerpt } of [...fit.supportingItems, ...fit.itemsToReview]) {
-    if (profileExcerpt && !excerptIsInPosting(profileExcerpt, profileText)) problems.push('quote not found in the résumé or preferences');
+  const gaps = Array.isArray(fit.gaps) ? fit.gaps : [];
+  // The headline and reason explain the decision, so keep the decision and soften a contradicting gap.
+  for (const gap of gaps) {
+    if (gap.severity === 'dealbreaker' && fit.decision !== 'skip') {
+      repairs.push(`dealbreaker gap under ${fit.decision}: now missing_must_have`);
+      gap.severity = 'missing_must_have';
+    }
   }
-  return problems;
+  const errors = validateSchema(schema, fit);
+  return errors.length ? { fit: null, repairs: [...repairs, ...errors] } : { fit, repairs };
 }

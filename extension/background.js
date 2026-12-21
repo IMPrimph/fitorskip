@@ -2,7 +2,7 @@
 import './settings.js';
 import { runModel, ProviderError, companionHealth, listOpenAIModels } from './lib/providers.js';
 import { fitSchema } from './lib/schemas.js';
-import { validateSchema, checkFitRules } from './lib/validate.js';
+import { repairFit } from './lib/validate.js';
 import { FIT_INSTRUCTIONS, PROMPT_VERSION, fitInput } from './lib/prompts.js';
 
 const LINKEDIN_ORIGIN = 'https://www.linkedin.com/*';
@@ -24,6 +24,7 @@ async function contentSettings() {
   const { profile } = await chrome.storage.local.get('profile');
   return {
     hideViewed: settings.hideViewed, hideApplied: settings.hideApplied, hidePromoted: settings.hidePromoted,
+    onlyLocations: settings.onlyLocations, keepRemote: settings.keepRemote, hideCompanies: settings.hideCompanies, hideTitles: settings.hideTitles,
     fitReady: Boolean(profile?.resumeText) && settings.connection.mode !== 'none',
   };
 }
@@ -52,7 +53,7 @@ async function secrets() {
 async function injectIntoOpenTabs() {
   for (const tab of await chrome.tabs.query({ url: LINKEDIN_ORIGIN })) {
     chrome.scripting.insertCSS({ target: { tabId: tab.id }, files: ['content.css'] }).catch(() => {});
-    chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['settings.js', 'content.js', 'fitcard.js'] }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['settings.js', 'filters.js', 'content.js', 'fitcard.js'] }).catch(() => {});
   }
 }
 
@@ -84,14 +85,12 @@ async function checkJob(job, { force, cacheOnly }) {
 }
 
 async function runCheck(settings, profile, job, description, cacheKey) {
-  const fit = await runModel(settings.connection, await secrets(), { instructions: FIT_INSTRUCTIONS, input: fitInput(profile, job), schema: fitSchema });
-  const schemaErrors = validateSchema(fitSchema, fit);
+  const answer = await runModel(settings.connection, await secrets(), { instructions: FIT_INSTRUCTIONS, input: fitInput(profile, job), schema: fitSchema });
+  const postingText = [job.title, description, job.aboutCompany, ...Object.values(job.topCard || {})].filter(Boolean).join('\n');
   const profileText = [profile.resumeText, ...Object.values(profile.preferences || {})].join('\n');
-  const ruleProblems = schemaErrors.length ? [] : checkFitRules(fit, `${job.title || ''}\n${description}\n${job.aboutCompany || ''}`, profileText);
-  if (schemaErrors.length || ruleProblems.length) {
-    console.warn('[FitOrSkip] discarded result:', [...schemaErrors, ...ruleProblems].join('; '));
-    throw new ProviderError('bad_output', 'The check came back incomplete.');
-  }
+  const { fit, repairs } = repairFit(answer, fitSchema, postingText, profileText);
+  if (repairs.length) console.info('[FitOrSkip] adjusted result:', repairs.join('; '));
+  if (!fit) throw new ProviderError('bad_output', 'The check came back incomplete.');
   const entry = { fit, checkedAt: Date.now(), title: job.title || '', company: job.company || '', profileRevision: profile.revision };
   await chrome.storage.local.set({ [cacheKey]: entry });
   chrome.runtime.sendMessage({ type: 'fos:checked' }).catch(() => {}); // side panel, if open

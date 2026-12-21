@@ -36,8 +36,9 @@ npm ci --prefix build
 npm run build --prefix build
 
 # Release checks
-node --test tests/fit-rules.test.mjs
+node --test tests/*.test.mjs
 node --check extension/background.js
+node --check extension/filters.js
 node --check extension/content.js
 node --check extension/fitcard.js
 node --check extension/sidepanel.js
@@ -46,6 +47,8 @@ node --check companion/src/server.mjs
 git diff --check
 git diff --cached --check
 ```
+
+When the fit prompt or schema changes, also run `node tests/eval-fit.mjs` (it uses your own Claude Code login) and confirm every case in `tests/fit-cases.json` gets its expected verdict.
 
 For changes to the extension UI, load `extension/` unpacked in Chrome and exercise the affected route at desktop and mobile widths. Capture and inspect screenshots, fix any issues, and verify again. For helper changes, exercise the affected commands on macOS. For installer changes, check a first install or an unloaded service, a repeated install of an already loaded service, and the authenticated health endpoint. Confirm a pre-existing pairing code survives the reinstall. Use test data when checking the browser connection.
 

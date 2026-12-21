@@ -45,6 +45,7 @@
       ],
       "js": [
         "settings.js",
+        "filters.js",
         "content.js",
         "fitcard.js"
       ],

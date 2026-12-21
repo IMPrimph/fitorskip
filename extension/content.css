@@ -1,2 +1,4 @@
 .fos-hidden { display: none !important; }
+/* LinkedIn follows each card with an <hr>; hidden cards' dividers would otherwise stack into a grey band. */
+.fos-hidden + hr { display: none !important; }
 .fos-dimmed { opacity: 0.4 !important; }

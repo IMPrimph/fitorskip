@@ -1,0 +1,146 @@
+[
+  {
+    "name": "pay range below the minimum",
+    "expected": "skip",
+    "resume": "Backend Engineer, Corvane Labs (Aug 2021 – present)\n- Built Node.js and PostgreSQL APIs for a payments product used by 2,000 merchants.\n- Ran services on AWS (ECS, RDS, SQS).\n- Led a team of 3 engineers.",
+    "preferences": { "where": "Bengaluru or remote", "minimumPay": "₹35 LPA", "dealBreakers": "" },
+    "job": {
+      "title": "Founding Developer", "company": "Tallyworth",
+      "topCard": { "location": "Bengaluru, Karnataka, India", "postedAgo": "3 days ago", "applicants": "40 applicants", "workplaceType": "On-site", "employmentType": "Full-time", "salary": "500K INR/yr - 600K INR/yr" },
+      "description": "Tallyworth is an early-stage startup building accounting software for small shops. As our founding developer you will build the product end to end in Next.js and Node.js, set up our cloud infrastructure and work directly with the founders. You will grow into the CTO role as the team grows.\n\nRequirements\n- 2+ years building web applications\n- Comfortable with Node.js and PostgreSQL\n- Ownership mindset",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "role capped well below the person's level",
+    "expected": "long_shot",
+    "resume": "Senior Engineer, Pellucid Health (Jan 2022 – present)\n- Built LLM agents with tool calling and an MCP server used by clinical operations staff.\n- Designed evaluation suites for agent quality.\nSoftware Engineer, Orbitly (Jul 2019 – Dec 2021)\n- Built Python APIs and data pipelines.",
+    "preferences": { "where": "", "minimumPay": "", "dealBreakers": "" },
+    "job": {
+      "title": "Junior AI Engineer", "company": "Marrowfit",
+      "topCard": { "location": "Pune, Maharashtra, India", "postedAgo": "1 week ago", "applicants": "Over 100 applicants", "workplaceType": "Hybrid", "employmentType": "Full-time", "salary": null },
+      "description": "Marrowfit builds fitness coaching software. As a Junior AI Engineer you will build MCP tools for our agents, write evals and ship features alongside senior engineers.\n\nRequirements\n- Up to 2 years of professional experience\n- 0–2 years of experience with Python\n- Interest in LLMs and agents",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "8+ years asked, about 4 shown",
+    "expected": "long_shot",
+    "resume": "AI Engineer, Quillstack (Jun 2022 – present)\n- Built LLM applications and multi-agent workflows in Python and TypeScript on AWS.\n- Added evaluation pipelines and tracing for agent runs.\n- Shipped a retrieval system over 2 million documents.",
+    "preferences": { "where": "Hyderabad or Bengaluru", "minimumPay": "", "dealBreakers": "" },
+    "job": {
+      "title": "Senior Applied AI Engineer", "company": "Veridane",
+      "topCard": { "location": "Hyderabad, Telangana, India", "postedAgo": "2 days ago", "applicants": "60 applicants", "workplaceType": "On-site", "employmentType": "Full-time", "salary": null },
+      "description": "Join Veridane's applied AI team to build agents for enterprise finance teams.\n\nBasic qualifications\n- 8+ years of experience in software engineering\n- Experience building multi-agent applications using LangGraph or similar frameworks\n- Strong Python\n\nPreferred qualifications\n- Experience with evaluation and observability for LLM systems",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "about half a year short of 5+ years",
+    "expected": "apply",
+    "resume": "Software Engineer, Brightloop (Jun 2022 – present)\n- Owned TypeScript and Python APIs through the full product lifecycle: design, CI/CD, monitoring, on-call and incident response.\n- Cut p95 latency of the orders API by 40%.",
+    "preferences": { "where": "Remote only", "minimumPay": "", "dealBreakers": "" },
+    "job": {
+      "title": "Backend Engineer", "company": "Northpeak",
+      "topCard": { "location": "India", "postedAgo": "5 days ago", "applicants": "80 applicants", "workplaceType": "Remote", "employmentType": "Full-time", "salary": null },
+      "description": "Open to candidates anywhere within India. You will build and run backend services in TypeScript for our logistics platform.\n\nWhat we're looking for\n- 5+ years of industry experience\n- Experienced with the full product lifecycle including CI/CD, monitoring and incident response\n- Strong TypeScript or Python",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "explicitly required domain not shown",
+    "expected": "skip",
+    "resume": "Backend Engineer, Lumora Commerce (Mar 2021 – present)\n- Built Node.js, TypeScript and PostgreSQL services for an e-commerce platform.\n- Built CRM integrations and idempotent payment flows.\nSoftware Engineer, Adspring (Jul 2019 – Feb 2021)\n- Built ad-tech reporting APIs.",
+    "preferences": { "where": "Hyderabad or Bengaluru", "minimumPay": "", "dealBreakers": "" },
+    "job": {
+      "title": "Senior Backend Engineer", "company": "Halvor Health",
+      "topCard": { "location": "Hyderabad, Telangana, India", "postedAgo": "1 day ago", "applicants": "25 applicants", "workplaceType": "On-site", "employmentType": "Full-time", "salary": null },
+      "description": "Halvor Health builds claims software for U.S. hospitals.\n\nRequirements\n- 5+ years of backend development in Node.js or Java\n- Hands-on experience building or operating production software for the U.S. healthcare market is required\n- Familiarity with HIPAA\n\nIn your application, describe a U.S. healthcare system you built.",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "required stack the résumé doesn't show",
+    "expected": "skip",
+    "resume": "Senior Software Engineer, Tidewell (Jan 2021 – present)\n- Built Node.js and TypeScript backend services for a subscription platform.\n- Designed PostgreSQL schemas and Redis job queues.\nSoftware Engineer, Kestrel Apps (Jan 2020 – Dec 2020)\n- Built Express APIs.",
+    "preferences": { "where": "", "minimumPay": "", "dealBreakers": "" },
+    "job": {
+      "title": "Senior Backend Engineer", "company": "Ferrowind",
+      "topCard": { "location": "Bengaluru, Karnataka, India", "postedAgo": "4 days ago", "applicants": "90 applicants", "workplaceType": "Hybrid", "employmentType": "Full-time", "salary": null },
+      "description": "Ferrowind builds trading infrastructure for energy markets.\n\nRequired\n- Strong proficiency in Java and Spring Boot\n- 6+ years building Spring services in production\n- Experience with Kafka",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "'or similar' requirement plus a wishlist",
+    "expected": "apply",
+    "resume": "Senior Engineer, Corvex AI (Feb 2022 – present)\n- Built production AI agents in Node.js and TypeScript with guardrails, human approval steps and evals.\n- Built a conversational assistant on an in-house agent platform.\n- Occasionally built React admin screens.",
+    "preferences": { "where": "Bengaluru", "minimumPay": "", "dealBreakers": "" },
+    "job": {
+      "title": "Agentic AI Engineer", "company": "Brindle",
+      "topCard": { "location": "Bengaluru, Karnataka, India", "postedAgo": "2 days ago", "applicants": "70 applicants", "workplaceType": "Hybrid", "employmentType": "Full-time", "salary": null },
+      "description": "Build agents that run customer support for retail brands.\n\nRequired\n- Agentic AI in real projects\n- Node.js, React, TypeScript\n- Experience with conversational AI platforms such as Ardent.ai or similar\n\nPreferred\n- Azure OpenAI\n- RAG\n- LLM observability",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "night-shift hours against a night-shift dealbreaker",
+    "expected": "skip",
+    "resume": "Backend Engineer, Sorrel Labs (Nov 2022 – present)\n- Built Python and Node.js services and LLM integrations for a document product.\n- Ran services on GCP.",
+    "preferences": { "where": "Bengaluru or remote", "minimumPay": "", "dealBreakers": "night shifts" },
+    "job": {
+      "title": "Backend Engineer, Clinic Integrations", "company": "Medlark",
+      "topCard": { "location": "India", "postedAgo": "6 days ago", "applicants": "50 applicants", "workplaceType": "Remote", "employmentType": "Full-time", "salary": null },
+      "description": "This role supports US clinics, so you will work their business day.\n\nWorking hours: 7:30 PM – 4:30 AM IST, Monday–Friday.\n\nYou will build integrations between our platform and clinic systems in Python and Node.js, and help debug customer issues live.",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "US time zone only preferred",
+    "expected": "apply",
+    "resume": "AI Engineer, Mintleaf (Dec 2022 – present)\n- Built agents with tool calling, RAG and evals in Python and TypeScript.\n- Shipped an LLM support assistant handling 10,000 conversations a month.",
+    "preferences": { "where": "India, remote", "minimumPay": "", "dealBreakers": "night shifts" },
+    "job": {
+      "title": "LLM Engineer", "company": "Quarry",
+      "topCard": { "location": "India", "postedAgo": "3 days ago", "applicants": "120 applicants", "workplaceType": "Remote", "employmentType": "Full-time", "salary": null },
+      "description": "Fully remote team. Preferred timezones: US Central Time.\n\nWhat you'll need\n- 2–3 years building LLM applications\n- Python or TypeScript\n- Experience with tool calling and retrieval",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "thin posting that matches the stack",
+    "expected": "apply",
+    "resume": "Full-stack Engineer, Pebblebay (Jan 2021 – present)\n- Built React, Node.js and TypeScript features on AWS for a B2B analytics product.\n- Added an LLM summary feature used by 300 customers.",
+    "preferences": { "where": "Bengaluru", "minimumPay": "", "dealBreakers": "" },
+    "job": {
+      "title": "Senior Engineer", "company": "Ottermark",
+      "topCard": { "location": "Bengaluru, Karnataka, India", "postedAgo": "1 week ago", "applicants": "30 applicants", "workplaceType": "Hybrid", "employmentType": "Full-time", "salary": null },
+      "description": "Senior Engineer. 5–8 years. Full stack: React, Node, TypeScript, AWS, AI.",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "contract role against a no-contract dealbreaker",
+    "expected": "skip",
+    "resume": "Platform Engineer, Keyvault Systems (Oct 2022 – present)\n- Built OAuth 2.0 and OIDC authorization servers and SSO for enterprise customers.\n- Built billing with idempotent refunds.",
+    "preferences": { "where": "Remote only", "minimumPay": "", "dealBreakers": "contract roles" },
+    "job": {
+      "title": "Senior Platform Engineer", "company": "Gatewise",
+      "topCard": { "location": "India", "postedAgo": "2 days ago", "applicants": "45 applicants", "workplaceType": "Remote", "employmentType": "Contract", "salary": null },
+      "description": "Contractor, full time. Any location, remote.\n\n- 5+ years building identity platforms\n- Deep experience with OIDC, OAuth 2.0 and SSO\n- Comfortable owning production systems",
+      "aboutCompany": null
+    }
+  },
+  {
+    "name": "pay in another currency than the minimum",
+    "expected": "apply",
+    "resume": "Backend Engineer, Inkwell AI (Nov 2022 – present)\n- Built MCP servers that expose internal tools to LLM agents.\n- Built LLM evaluation pipelines in Python.",
+    "preferences": { "where": "Remote", "minimumPay": "₹40 LPA", "dealBreakers": "" },
+    "job": {
+      "title": "AI Engineer", "company": "Larkspur",
+      "topCard": { "location": "India", "postedAgo": "4 days ago", "applicants": "200 applicants", "workplaceType": "Remote", "employmentType": "Full-time", "salary": "$60K/yr - $70K/yr" },
+      "description": "Fully remote, worldwide.\n\n- 2–3 years building with LLMs\n- You'll build MCP servers and evaluation pipelines\n- Python",
+      "aboutCompany": null
+    }
+  }
+]

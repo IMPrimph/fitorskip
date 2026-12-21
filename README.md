@@ -6,12 +6,15 @@ LinkedIn keeps showing jobs you've already opened or applied to, and for the res
 
 1. **Only new jobs (works right away, no setup).** After you install it, LinkedIn jobs marked *Viewed* or *Applied* disappear from job search and the Jobs home page. You can hide *Promoted* jobs too.
    - A small counter on the page shows how many were hidden. **Peek** shows them again, and **Next page** skips ahead when a whole page is already seen.
+   - **More filters** in the side panel:
+     - **Only show jobs in** your cities. Other spellings (Bangalore, Bengaluru) and nearby areas (Greater Chennai Area) count. Remote jobs and jobs that name only a state or country still show.
+     - **Hide companies** and **Hide titles with** words. Whole words, so `Java` doesn't hide JavaScript jobs.
 2. **Is this job worth applying to? (optional).** Set up once in the side panel by clicking the toolbar icon: upload your résumé PDF and connect your AI. After that, every LinkedIn job page has a floating **Fit or skip?** button. It shows the answer in a small card on the page, with no panel needed. You get one of three answers:
    - **Worth applying**
-   - **One thing to verify**
+   - **Long shot**: the work fits, but you're clearly outside the bar (for example far fewer years than asked)
    - **Skip**
 
-   The card gives the main reason and shows the job requirement alongside your experience. **Full view** opens the complete result in the side panel.
+   The card shows the main reason, the job's location, work mode, pay and experience asked, and one requirement next to your experience. When the posting leaves out something that could change the answer (for example which countries a remote job covers), the card says so. **Full view** opens the complete result in the side panel.
 3. **Make checks smarter (optional).** Add where you can work, your minimum pay and any deal-breakers. Jobs that break them get flagged.
 
 There is no FitOrSkip server and no account. Checks run on **your own AI account**.
@@ -33,12 +36,12 @@ A check sends one request. Results are cached for 14 days per job. Changing your
 ## How the check works
 
 - **Prompt and output schema:** [`extension/lib/prompts.js`](extension/lib/prompts.js) and [`extension/lib/schemas.js`](extension/lib/schemas.js).
-- **What the AI gets:** your résumé, with emails and phone numbers removed, plus your optional preferences.
-- **Validation:** every result is checked locally before it's shown ([`extension/lib/validate.js`](extension/lib/validate.js)):
-  - Each quote must appear word-for-word in the posting.
-  - Résumé and preference quotes must appear in the information you provided.
-  - **Skip** needs a quoted job requirement that conflicts with your profile or requires essential experience your résumé does not document.
-  - **One thing to verify** is reserved for a specific unresolved point that could change the recommendation. Missing optional skills can still lead to **Worth applying**.
+- **What the AI gets:** your résumé, with emails and phone numbers removed, plus your optional preferences, and the job's title, company, top-card details (location, work mode, pay, job type), description and "About the company" text.
+- **Validation:** every result is checked and repaired locally before it's shown ([`extension/lib/validate.js`](extension/lib/validate.js)):
+  - A quote that doesn't appear in the posting (or in your résumé and preferences) is removed rather than shown.
+  - A deal-breaker listed under a **Worth applying** or **Long shot** answer is shown as a missing requirement, since the answer's reason explains the verdict.
+  - Over-long text is shortened instead of failing the check.
+- **Prompt checks:** `node tests/eval-fit.mjs` runs fictional cases ([`tests/fit-cases.json`](tests/fit-cases.json)) through your local Claude Code and reports each verdict.
 
 ## Install
 

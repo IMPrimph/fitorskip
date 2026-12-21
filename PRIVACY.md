@@ -15,10 +15,11 @@ It never clicks, applies, messages or changes anything else on LinkedIn, and it 
 
 ## What is stored, and where
 
-Everything is stored in your browser's extension storage (`chrome.storage.local`). It isn't synced to other devices, and web pages, including LinkedIn, can't read it. The extension's own LinkedIn script can't read it either: it gets only the hide switches. Stored items:
+Everything is stored in your browser's extension storage (`chrome.storage.local`). It isn't synced to other devices, and web pages, including LinkedIn, can't read it. The extension's own LinkedIn script can't read it either: it gets only the hide switches and filters. Stored items:
 
 - **Your résumé text.** It is read from your PDF on your computer. Emails and phone numbers are removed before it's saved. The PDF file itself isn't kept.
 - **Your optional preferences:** where you can work, minimum pay and deal-breakers.
+- **Your hide filters:** the cities, company names and title words you enter under More filters. They're used only on the page and never sent anywhere.
 - **Your AI connection:** the provider you chose, the model and, in helper mode, the pairing code.
 - **API keys**, if you use an Anthropic or OpenAI key. Keys are sent only to that provider's API (`api.anthropic.com` or `api.openai.com`). They are stored unencrypted on your computer, like other extension data, so use a key just for FitOrSkip and give it a spending limit.
 - **Check results**, kept for 14 days so the same job isn't checked twice.
@@ -27,7 +28,7 @@ Everything is stored in your browser's extension storage (`chrome.storage.local`
 
 ## What leaves your browser
 
-Only one thing leaves your browser: when you press **Check this job**, FitOrSkip sends your résumé text, your preferences and the job's title, company, description and "About the company" text. They go to the provider you chose, under your own account and its terms and privacy policy:
+Only one thing leaves your browser: when you press **Check this job**, FitOrSkip sends your résumé text, your preferences and the job's title, company, top-card details (location, work mode, pay, job type, when it was posted and how many applied), description and "About the company" text. They go to the provider you chose, under your own account and its terms and privacy policy:
 
 - **Anthropic API** (your key)
 - **OpenAI API** (your key)

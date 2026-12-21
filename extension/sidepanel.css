@@ -71,27 +71,33 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--coral); out
 .result-job { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
 .verdict { border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
 .verdict.apply { background: var(--apply-bg); }
-.verdict.check_first { background: var(--check-bg); }
+.verdict.long_shot { background: var(--check-bg); }
 .verdict.skip { background: var(--skip-bg); }
 .verdict-word { display: flex; align-items: center; gap: 8px; font: 800 24px/1.2 ui-rounded, "SF Pro Rounded", system-ui; margin: 0 0 6px; }
 .verdict.apply .verdict-word { color: var(--apply); }
-.verdict.check_first .verdict-word { color: var(--check); }
+.verdict.long_shot .verdict-word { color: var(--check); }
 .verdict.skip .verdict-word { color: var(--skip); }
 .verdict p { margin: 0; font-size: 16px; }
-.verdict .limited { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.verdict .headline { font-weight: 600; }
+.verdict .reason { margin-top: 6px; font-size: 14px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); }
+.facts dt { font-size: 12px; font-weight: 600; color: var(--muted); }
+.facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.notice.unclear { margin: 0 0 12px; }
 .next-step { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
 .next-step h3 { color: var(--ink); }
 .next-step p { margin: 4px 0 10px; font-size: 16px; }
+.next-step p:last-child { margin-bottom: 0; }
 .concern { border-left: 4px solid var(--skip); background: var(--skip-bg); border-radius: 4px 10px 10px 4px; padding: 10px 12px; margin: 12px 0; font-size: 14px; }
 .why { margin: 12px 0; overflow-wrap: anywhere; }
 .evidence { border-top: 1px solid var(--line); padding: 10px 0; }
 .evidence .label { font-size: 12px; font-weight: 700; text-transform: none; color: var(--muted); }
 .evidence .topic { font-weight: 700; margin: 2px 0 4px; }
 .evidence .status { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; }
-.status.supported { background: var(--apply-bg); color: var(--apply); }
-.status.transferable { background: #e8f0fb; color: #2d5ba8; }
-.status.unverified, .status.material_uncertainty { background: var(--check-bg); color: var(--check); }
-.status.confirmed_blocker, .status.required_experience_not_shown { background: var(--skip-bg); color: var(--skip); }
+.status.match { background: var(--apply-bg); color: var(--apply); }
+.status.nice_to_have { background: #e8f0fb; color: #2d5ba8; }
+.status.stretch { background: var(--check-bg); color: var(--check); }
+.status.dealbreaker, .status.missing_must_have { background: var(--skip-bg); color: var(--skip); }
 .quote { font-size: 14px; margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--line); }
 .quote b { font-weight: 600; color: var(--muted); }
 .profile-excerpt { margin-top: 3px; color: var(--muted); }
@@ -131,6 +137,24 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .switch-row .field-label { font-size: 13px; margin-bottom: 6px; }
 .hide-card .chip-check { border-color: rgba(255,255,255,.35); }
 .hide-card .chip-check:has(input:checked) { background: var(--coral); border-color: var(--coral); color: var(--ink); font-weight: 600; }
+.more-filters { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.15); }
+.more-filters summary { cursor: pointer; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.85); }
+.more-filters[open] summary { margin-bottom: 4px; }
+.filter-count { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--coral); color: var(--ink); font-size: 12px; font-weight: 700; }
+.chip-field { margin: 12px 0; }
+.hide-card .chip-field .field-label { color: #fff; font-size: 13px; }
+.hide-card .chip-field .hint { color: rgba(255,255,255,.72); }
+/* Tom Select (vendor/tom-select.css), tuned to FitOrSkip */
+.chip-field .ts-wrapper.multi .ts-control { min-height: 42px; padding: 5px 6px; gap: 6px 0; border: 0; border-radius: 10px; background: #fff; box-shadow: none; font: inherit; font-size: 14px; color: var(--text); cursor: text; }
+.chip-field .ts-wrapper.focus .ts-control { outline: 2px solid var(--coral); box-shadow: none; }
+.chip-field .ts-wrapper.multi .ts-control > .item { margin: 0 6px 0 0; padding: 3px 3px 3px 10px; border: 0; border-radius: 999px; background: #e6eeea; color: var(--text); font-size: 13px; font-weight: 600; }
+.chip-field .ts-wrapper.multi .ts-control > .item.active { background: #cfe0d7; color: var(--ink); }
+.chip-field .ts-wrapper.plugin-remove_button .item .remove { margin-left: 4px; padding: 0; width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 50%; color: var(--muted); font-size: 15px; }
+.chip-field .ts-wrapper.plugin-remove_button .item .remove:hover { background: #d3dfd9; color: var(--ink); }
+.chip-field .ts-control > input { width: auto; min-width: 120px; min-height: 28px; font-size: 14px; color: var(--text); }
+.chip-field .ts-dropdown { margin-top: 4px; padding: 4px; border: 0; border-radius: 10px; background: #fff; color: var(--text); font-size: 14px; box-shadow: 0 14px 30px -10px rgba(18,55,42,.5), 0 0 0 1px rgba(18,55,42,.12); }
+.chip-field .ts-dropdown .option, .chip-field .ts-dropdown .create { padding: 8px 10px; border-radius: 6px; }
+.chip-field .ts-dropdown .active { background: var(--soft); color: var(--ink); }
 .step-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
 .step-row .body { flex: 1; min-width: 0; }
 .step-row textarea { margin-top: 8px; }
