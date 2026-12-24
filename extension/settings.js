@@ -6,6 +6,7 @@ globalThis.FOS_DEFAULT_SETTINGS = {
   hidePromoted: false,
   // More filters (empty = off): lists of cities, company names and title words.
   onlyLocations: [],
+  hideLocations: [],
   keepRemote: true,
   hideCompanies: [],
   hideTitles: [],

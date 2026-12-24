@@ -8,6 +8,7 @@ LinkedIn keeps showing jobs you've already opened or applied to, and for the res
    - A small counter on the page shows how many were hidden. **Peek** shows them again, and **Next page** skips ahead when a whole page is already seen.
    - **More filters** in the side panel:
      - **Only show jobs in** your cities. Other spellings (Bangalore, Bengaluru) and nearby areas (Greater Chennai Area) count. Remote jobs and jobs that name only a state or country still show.
+     - **Hide jobs in** cities you don't want, with the same spelling and area matching. Remote jobs still show unless you turn that off.
      - **Hide companies** and **Hide titles with** words. Whole words, so `Java` doesn't hide JavaScript jobs.
      - On any open job, **Hide company** (next to **Fit or skip?**) adds its company to Hide companies in one click, with **Undo**.
 2. **Is this job worth applying to? (optional).** Set up once in the side panel by clicking the toolbar icon: upload your résumé PDF and connect your AI. After that, every LinkedIn job page has a floating **Fit or skip?** button. It shows the answer in a small card on the page, with no panel needed. You get one of three answers:

@@ -5,7 +5,7 @@
   const storage = {};
   if (params.get('profile')) storage.profile = sampleProfile;
   storage.settings = { connection: { mode: params.get('mode') || 'none', anthropicModel: 'claude-sonnet-5-5', openaiModel: '', localProvider: 'claude', localModel: '', pairingCode: '' }, hideViewed: true, hideApplied: true, hidePromoted: false,
-    ...(params.get('filters') ? { onlyLocations: ['Bengaluru', 'Chennai', 'Hyderabad'], keepRemote: true, hideCompanies: ['Crossover'], hideTitles: ['Java', 'Intern'] } : {}) };
+    ...(params.get('filters') ? { onlyLocations: ['Bengaluru', 'Chennai', 'Hyderabad'], hideLocations: ['Pune'], keepRemote: true, hideCompanies: ['Crossover'], hideTitles: ['Java', 'Intern'] } : {}) };
   const results = {
     apply: {
       decision: 'apply', headline: 'Your billing redesign and usability testing match the core work',

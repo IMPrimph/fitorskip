@@ -45,6 +45,26 @@ test('no chosen cities means no location filtering', () => {
   assert.equal(locationAllowed('Mumbai (On-site)', { onlyLocations: ' , ', keepRemote: false }), true);
 });
 
+test('hidden cities are hidden in every spelling, everything else stays', () => {
+  const skipNorth = { hideLocations: ['Gurgaon', 'Noida'], keepRemote: true };
+  for (const location of ['Gurugram (Hybrid)', 'Gurgaon, Haryana, India', 'Noida, Uttar Pradesh, India', 'Greater Noida (On-site)']) {
+    assert.equal(locationAllowed(location, skipNorth), false, location);
+  }
+  for (const location of ['Bengaluru (On-site)', 'Pune', 'India', 'Haryana, India', '']) assert.equal(locationAllowed(location, skipNorth), true, location);
+});
+
+test('remote jobs in a hidden city follow the keep-remote switch', () => {
+  assert.equal(locationAllowed('Pune (Remote)', { hideLocations: ['Pune'], keepRemote: true }), true);
+  assert.equal(locationAllowed('Pune (Remote)', { hideLocations: ['Pune'], keepRemote: false }), false);
+});
+
+test('both lists together: a city must be chosen and not hidden', () => {
+  const both = { ...southCities, hideLocations: ['Hyderabad'] };
+  assert.equal(locationAllowed('Chennai (Hybrid)', both), true);
+  assert.equal(locationAllowed('Mumbai (On-site)', both), false);
+  assert.equal(locationAllowed('Hyderabad (On-site)', both), false); // on both lists: hiding wins
+});
+
 test('company and title blocklists match whole words only', () => {
   const titleWords = parseList('Java, Intern');
   assert.equal(containsWords('Senior Java Developer', titleWords), true);

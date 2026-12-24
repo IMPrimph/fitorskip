@@ -26,7 +26,7 @@ export function HomeScreen(props) {
 
 function HidingSection({ tab, settings, onUpdateSettings }) {
   const stats = tab.isLinkedIn && tab.onJobs ? tab.stats : null;
-  const filtersOn = [settings.onlyLocations, settings.hideCompanies, settings.hideTitles].some((value) => listValue(value).length);
+  const filtersOn = [settings.onlyLocations, settings.hideLocations, settings.hideCompanies, settings.hideTitles].some((value) => listValue(value).length);
   const anyOn = settings.hideViewed || settings.hideApplied || settings.hidePromoted || filtersOn;
   let status;
   if (!stats) {
@@ -42,7 +42,7 @@ function HidingSection({ tab, settings, onUpdateSettings }) {
     status = <Text>{anyOn ? 'Nothing hidden here yet. Every job on this page is new to you.' : 'Hiding is off. Turn on what to hide below.'}</Text>;
   } else {
     const { hidden, viewed = 0, applied = 0, promoted, location, company, title } = stats;
-    const parts = [[viewed, 'viewed'], [applied, 'applied'], [promoted, 'promoted'], [location, 'in other cities'], [company, 'from hidden companies'], [title, 'with hidden title words']]
+    const parts = [[viewed, 'viewed'], [applied, 'applied'], [promoted, 'promoted'], [location, 'by location'], [company, 'from hidden companies'], [title, 'with hidden title words']]
       .filter(([count]) => count).map(([count, label]) => `${count} ${label}`);
     status = (
       <>
@@ -87,6 +87,7 @@ function FiltersSection({ tab, settings, onUpdateSettings }) {
       <Stack gap="md">
         {tags('onlyLocations', 'Only show jobs in', 'Type a city and press Enter', options.locations,
           'Other spellings (Bangalore) and nearby areas (Greater Chennai Area) count. Jobs that name only a state or country still show.')}
+        {tags('hideLocations', 'Hide jobs in', 'Type a city and press Enter', options.locations, 'Other spellings and nearby areas count here too.')}
         <Switch label="Keep remote jobs from any city" checked={settings.keepRemote} onChange={(event) => onUpdateSettings({ keepRemote: event.currentTarget.checked })} />
         {tags('hideCompanies', 'Hide companies', 'Type a company and press Enter', options.companies)}
         {tags('hideTitles', 'Hide titles with', 'Type a word and press Enter', [], 'Whole words, so “Java” doesn’t hide JavaScript jobs.')}

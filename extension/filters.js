@@ -1,4 +1,4 @@
-// Text filters for LinkedIn job cards: location allowlist, company and title blocklists.
+// Text filters for LinkedIn job cards: location allowlist and blocklist, company and title blocklists.
 // Classic script (content scripts can't import modules); tests import it and read globalThis.fosFilters.
 (() => {
   function normalizeText(text) {
@@ -25,9 +25,9 @@
     ['vadodara', 'baroda'], ['puducherry', 'pondicherry'], ['new york', 'nyc'],
   ];
 
-  function placeNames(onlyLocations) {
+  function placeNames(places) {
     const names = new Set();
-    for (const place of parseList(onlyLocations)) {
+    for (const place of parseList(places)) {
       names.add(place);
       for (const group of placeAliases) if (group.includes(place)) group.forEach((name) => names.add(name));
     }
@@ -52,13 +52,16 @@
 
   const workplaceSuffix = /\((?:on-site|onsite|hybrid|remote)\)/i;
 
-  // True when a job card's location may stay visible under the user's location allowlist.
-  function locationAllowed(location, { onlyLocations, keepRemote }) {
-    const names = placeNames(onlyLocations);
-    if (!names.length || !location) return true;
+  // True when a job card's location may stay visible under the user's location allowlist and blocklist.
+  // A city on both lists is hidden.
+  function locationAllowed(location, { onlyLocations, hideLocations, keepRemote }) {
+    const allowedNames = placeNames(onlyLocations);
+    const hiddenNames = placeNames(hideLocations);
+    if ((!allowedNames.length && !hiddenNames.length) || !location) return true;
     if (keepRemote && /\(remote\)|^remote$/i.test(location.trim())) return true;
     const place = location.replace(workplaceSuffix, '');
-    if (containsWords(place, names)) return true;
+    if (containsWords(place, hiddenNames)) return false;
+    if (!allowedNames.length || containsWords(place, allowedNames)) return true;
     // "India" or "Karnataka, India" names no city, so we can't tell: keep it.
     const parts = place.split(',').map((part) => part.trim()).filter(Boolean);
     return parts.length <= 2 && isCountry(parts.at(-1) || '');

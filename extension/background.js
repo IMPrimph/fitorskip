@@ -24,7 +24,7 @@ async function contentSettings() {
   const { profile } = await chrome.storage.local.get('profile');
   return {
     hideViewed: settings.hideViewed, hideApplied: settings.hideApplied, hidePromoted: settings.hidePromoted,
-    onlyLocations: settings.onlyLocations, keepRemote: settings.keepRemote, hideCompanies: settings.hideCompanies, hideTitles: settings.hideTitles,
+    onlyLocations: settings.onlyLocations, hideLocations: settings.hideLocations, keepRemote: settings.keepRemote, hideCompanies: settings.hideCompanies, hideTitles: settings.hideTitles,
     fitReady: Boolean(profile?.resumeText) && settings.connection.mode !== 'none',
   };
 }
